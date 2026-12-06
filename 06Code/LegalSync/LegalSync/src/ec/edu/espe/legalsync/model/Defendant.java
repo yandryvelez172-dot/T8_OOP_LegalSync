@@ -1,11 +1,16 @@
 package ec.edu.espe.legalsync.model;
 
+import ec.edu.espe.legalsync.exception.ValidationException;
+
 /**
+ * Domain entity representing the opposing party (defendant) in a legal case (FR-003.2).
+ * Associated with CaseFile via Aggregation.
  *
- * @author Mateo Unda, CodeLex, @ESPE
+ * @author CodeLex Team, ESPE
  */
 public class Defendant {
-     private int defendantId;
+
+    private int defendantId;
     private String idNumber;
     private String name;
     private String contactInfo;
@@ -16,14 +21,28 @@ public class Defendant {
 
     public Defendant(int defendantId, String idNumber, String name, String contactInfo, String address) {
         this.defendantId = defendantId;
-        this.idNumber = idNumber;
-        this.name = name;
-        this.contactInfo = contactInfo;
-        this.address = address;
+        this.idNumber = (idNumber != null) ? idNumber.trim() : "";
+        this.name = (name != null) ? name.trim() : "";
+        this.contactInfo = (contactInfo != null) ? contactInfo.trim() : "";
+        this.address = (address != null) ? address.trim() : "";
+    }
+
+    public void validate() throws ValidationException {
+        if (defendantId <= 0) {
+            throw new ValidationException("ERR-DEFENDANT-ID", "El identificador del demandado debe ser mayor que cero.");
+        }
+        if (idNumber == null || idNumber.trim().isEmpty()) {
+            throw new ValidationException("ERR-DEFENDANT-IDNUM", "La cédula o identificación del demandado es obligatoria.");
+        }
+        if (name == null || name.trim().isEmpty()) {
+            throw new ValidationException("ERR-DEFENDANT-NAME", "El nombre completo del demandado es obligatorio.");
+        }
     }
 
     public boolean register() {
-        return this.defendantId > 0 && this.name != null && !this.name.trim().isEmpty();
+        return this.defendantId > 0
+                && this.idNumber != null && !this.idNumber.trim().isEmpty()
+                && this.name != null && !this.name.trim().isEmpty();
     }
 
     public boolean update(String contactInfo, String address) {
@@ -36,8 +55,15 @@ public class Defendant {
         return true;
     }
 
+    public void updateProfile(String name, String contactInfo, String address) {
+        if (name != null && !name.trim().isEmpty()) {
+            this.name = name.trim();
+        }
+        update(contactInfo, address);
+    }
+
     public String getDetails() {
-        return String.format("Defendant ID: %d | ID: %-13s | Name: %-22s | Contact: %-18s | Address: %s",
+        return String.format("ID Demandado: %d | Cédula/RUC: %-13s | Nombre: %-22s | Contacto: %-18s | Dirección: %s",
                 defendantId, idNumber, name, contactInfo, address);
     }
 
@@ -54,7 +80,9 @@ public class Defendant {
     }
 
     public void setIdNumber(String idNumber) {
-        this.idNumber = idNumber;
+        if (idNumber != null) {
+            this.idNumber = idNumber.trim();
+        }
     }
 
     public String getName() {
@@ -62,7 +90,9 @@ public class Defendant {
     }
 
     public void setName(String name) {
-        this.name = name;
+        if (name != null) {
+            this.name = name.trim();
+        }
     }
 
     public String getContactInfo() {
@@ -70,7 +100,9 @@ public class Defendant {
     }
 
     public void setContactInfo(String contactInfo) {
-        this.contactInfo = contactInfo;
+        if (contactInfo != null) {
+            this.contactInfo = contactInfo.trim();
+        }
     }
 
     public String getAddress() {
@@ -78,7 +110,9 @@ public class Defendant {
     }
 
     public void setAddress(String address) {
-        this.address = address;
+        if (address != null) {
+            this.address = address.trim();
+        }
     }
 
     @Override

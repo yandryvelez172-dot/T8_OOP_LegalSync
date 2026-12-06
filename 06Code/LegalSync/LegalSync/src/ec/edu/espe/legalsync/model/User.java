@@ -1,80 +1,99 @@
 package ec.edu.espe.legalsync.model;
 
-/**
- *
- * @author Yandry Velez, Codelex, @ESPE
- */
-public class User {
+import ec.edu.espe.legalsync.exception.ValidationException;
+import ec.edu.espe.legalsync.utils.PasswordEncryptor;
+import java.util.List;
 
-    public static final String[] VALID_ROLES = {
-        "DIRECTOR", "PARTNER", "ASSOCIATE_LAWYER",
-        "JUNIOR_LAWYER", "LEGAL_ASSISTANT", "SECRETARY"
-    };
+/**
+ * Abstract base entity representing an authenticated staff member of the law firm.
+ * Enforces strict encapsulation and polymorphic Role-Based Access Control (FR-001, FR-002).
+ *
+ * @author CodeLex Team, ESPE
+ */
+public abstract class User implements Permissible {
 
     private int userId;
     private String name;
     private String email;
     private String password;
-    private String role;
+    private Role role;
     private boolean active;
+    private transient boolean authenticated;
 
-    public User() {
+    protected User() {
         this.active = true;
-        this.role = "JUNIOR_LAWYER";
+        this.authenticated = false;
     }
 
-    public User(int userId, String name, String email, String password, String role, boolean active) {
+    protected User(int userId, String name, String email, String password, Role role, boolean active) {
         this.userId = userId;
-        this.name = name;
-        this.email = email;
-        this.password = password;
-        this.role = isValidRole(role) ? role.toUpperCase() : "JUNIOR_LAWYER";
+        this.name = (name != null) ? name.trim() : "";
+        this.email = (email != null) ? email.trim() : "";
+        this.password = (password != null) ? password : "";
+        this.role = role;
         this.active = active;
+        this.authenticated = false;
     }
 
     public static boolean isValidRole(String roleToCheck) {
-        if (roleToCheck == null) {
-            return false;
-        }
-        for (int i = 0; i < VALID_ROLES.length; i++) {
-            if (VALID_ROLES[i].equalsIgnoreCase(roleToCheck.trim())) {
-                return true;
-            }
-        }
-        return false;
+        return Role.isValid(roleToCheck);
     }
 
     public boolean login(String inputEmail, String inputPassword) {
-        if (!this.active || inputEmail == null || inputPassword == null) {
+        if (!this.active || inputEmail == null || inputPassword == null || this.email == null || this.password == null) {
             return false;
         }
-        return this.email.equalsIgnoreCase(inputEmail.trim()) && this.password.equals(inputPassword);
+        boolean matches = this.email.equalsIgnoreCase(inputEmail.trim())
+                && PasswordEncryptor.matches(inputPassword, this.password);
+        if (matches) {
+            this.authenticated = true;
+        }
+        return matches;
     }
 
     public void logout() {
-        System.out.println("Session closed for user: " + this.email);
+        this.authenticated = false;
     }
 
     public boolean changePassword(String oldPass, String newPass) {
-        if (this.password != null && this.password.equals(oldPass) && newPass != null && !newPass.trim().isEmpty()) {
-            this.password = newPass.trim();
+        if (this.password != null
+                && PasswordEncryptor.matches(oldPass, this.password)
+                && newPass != null
+                && !newPass.trim().isEmpty()) {
+            this.password = PasswordEncryptor.encrypt(newPass.trim());
             return true;
         }
         return false;
     }
 
-    public boolean hasPermission(String operationType) {
-        if (!this.active) {
-            return false;
+    public void validate() throws ValidationException {
+        if (userId <= 0) {
+            throw new ValidationException("ERR-USER-ID", "El identificador del usuario debe ser mayor que cero.");
         }
-        if ("MANAGE_USERS".equalsIgnoreCase(operationType)) {
-            return "DIRECTOR".equalsIgnoreCase(this.role);
+        if (name == null || name.trim().isEmpty()) {
+            throw new ValidationException("ERR-USER-NAME", "El nombre completo del usuario es obligatorio.");
         }
-        if ("WRITE".equalsIgnoreCase(operationType)) {
-            return !"SECRETARY".equalsIgnoreCase(this.role);
+        if (email == null || email.trim().isEmpty() || !email.contains("@")) {
+            throw new ValidationException("ERR-USER-EMAIL", "Debe ingresar un correo electrónico válido.");
         }
-        return true; // READ operations allowed for all active roles
+        if (password == null || password.trim().isEmpty()) {
+            throw new ValidationException("ERR-USER-PASSWORD", "La contraseña del usuario es obligatoria.");
+        }
+        if (role == null) {
+            throw new ValidationException("ERR-USER-ROLE", "El usuario debe tener un rol asignado.");
+        }
     }
+
+    @Override
+    public abstract boolean hasPermission(String permission);
+
+    @Override
+    public abstract List<Integer> getAllowedMenuOptions();
+
+    @Override
+    public abstract String getRoleCapabilitiesSummary();
+
+    public abstract String getDetails();
 
     public int getUserId() {
         return userId;
@@ -89,7 +108,9 @@ public class User {
     }
 
     public void setName(String name) {
-        this.name = name;
+        if (name != null) {
+            this.name = name.trim();
+        }
     }
 
     public String getEmail() {
@@ -97,7 +118,9 @@ public class User {
     }
 
     public void setEmail(String email) {
-        this.email = email;
+        if (email != null) {
+            this.email = email.trim();
+        }
     }
 
     public String getPassword() {
@@ -105,16 +128,19 @@ public class User {
     }
 
     public void setPassword(String password) {
-        this.password = password;
+        if (password != null) {
+            this.password = password;
+        }
     }
 
-    public String getRole() {
+    @Override
+    public Role getRole() {
         return role;
     }
 
-    public void setRole(String role) {
-        if (isValidRole(role)) {
-            this.role = role.toUpperCase();
+    public void setRole(Role role) {
+        if (role != null) {
+            this.role = role;
         }
     }
 
@@ -126,9 +152,12 @@ public class User {
         this.active = active;
     }
 
+    public boolean isAuthenticated() {
+        return authenticated;
+    }
+
     @Override
     public String toString() {
-        return String.format("ID: %d | Name: %-20s | Email: %-25s | Role: %-16s | Active: %s",
-                userId, name, email, role, (active ? "YES" : "NO"));
+        return getDetails();
     }
 }

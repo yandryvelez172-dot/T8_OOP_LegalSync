@@ -1,29 +1,64 @@
 package ec.edu.espe.legalsync.model;
 
+import ec.edu.espe.legalsync.exception.ValidationException;
+import java.time.LocalDate;
+import java.util.Locale;
+
 /**
+ * Composed entity representing an itemized procedural or legal expense inside a
+ * CaseFile (SRS FR-006, BR-004, Sec. 6).
  *
- * @author Josselyn Ulcuango, CodeLex, @ESPE
+ * @author CodeLex Team, ESPE
  */
 public class Expense {
-    
+
     private int expenseId;
     private int caseId;
     private String description;
     private double amount;
-    private String expenseDate;
+    private LocalDate expenseDate;
     private boolean paid;
 
     public Expense() {
         this.paid = false;
     }
 
-    public Expense(int expenseId, int caseId, String description, double amount, String expenseDate, boolean paid) {
+    public Expense(int expenseId, int caseId, String description, double amount,
+            LocalDate expenseDate, boolean paid) throws ValidationException {
         this.expenseId = expenseId;
         this.caseId = caseId;
-        this.description = description;
-        this.amount = amount >= 0 ? amount : 0.0;
+        this.description = (description != null) ? description.trim() : "";
+        validateAmountValue(amount);
+        this.amount = amount;
         this.expenseDate = expenseDate;
         this.paid = paid;
+        validateState();
+    }
+
+    public void validate() throws ValidationException {
+        validateState();
+    }
+
+    private void validateState() throws ValidationException {
+        if (expenseId <= 0) {
+            throw new ValidationException("ERR-EXPENSE-ID", "El identificador del gasto debe ser mayor que cero.");
+        }
+        if (caseId <= 0) {
+            throw new ValidationException("ERR-EXPENSE-CASE", "El gasto debe estar vinculado a un ID de caso válido.");
+        }
+        if (description == null || description.trim().isEmpty()) {
+            throw new ValidationException("ERR-EXPENSE-DESC", "La descripción del gasto legal es obligatoria.");
+        }
+        validateAmountValue(amount);
+        if (expenseDate == null) {
+            throw new ValidationException("ERR-EXPENSE-DATE", "La fecha del gasto es obligatoria (AAAA-MM-DD).");
+        }
+    }
+
+    private static void validateAmountValue(double amount) throws ValidationException {
+        if (amount <= 0.0 || Double.isNaN(amount) || Double.isInfinite(amount)) {
+            throw new ValidationException("ERR-EXPENSE-AMOUNT", "El monto del gasto debe ser mayor a $0.00.");
+        }
     }
 
     public void markAsPaid() {
@@ -31,8 +66,11 @@ public class Expense {
     }
 
     public String getDetails() {
-        return String.format("Expense ID: %d | Case ID: %d | Date: %-10s | Amount: $%-8.2f | Status: %-7s | Desc: %s",
-                expenseId, caseId, expenseDate, amount, (paid ? "PAID" : "PENDING"), description);
+        String dateText = (expenseDate != null) ? expenseDate.toString() : "N/A";
+        String paymentLabel = paid ? "PAGADO" : "PENDIENTE";
+        return String.format(Locale.US,
+                "ID Gasto: %d | Caso: %d | Fecha: %-10s | Monto: $%-8.2f | Estado: %-9s | Descripción: %s",
+                expenseId, caseId, dateText, amount, paymentLabel, description);
     }
 
     public int getExpenseId() {
@@ -56,24 +94,25 @@ public class Expense {
     }
 
     public void setDescription(String description) {
-        this.description = description;
+        if (description != null) {
+            this.description = description.trim();
+        }
     }
 
     public double getAmount() {
         return amount;
     }
 
-    public void setAmount(double amount) {
-        if (amount >= 0) {
-            this.amount = amount;
-        }
+    public void setAmount(double amount) throws ValidationException {
+        validateAmountValue(amount);
+        this.amount = amount;
     }
 
-    public String getExpenseDate() {
+    public LocalDate getExpenseDate() {
         return expenseDate;
     }
 
-    public void setExpenseDate(String expenseDate) {
+    public void setExpenseDate(LocalDate expenseDate) {
         this.expenseDate = expenseDate;
     }
 
@@ -89,5 +128,4 @@ public class Expense {
     public String toString() {
         return getDetails();
     }
-    
 }

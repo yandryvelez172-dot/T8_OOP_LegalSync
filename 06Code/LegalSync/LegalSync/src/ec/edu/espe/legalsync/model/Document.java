@@ -1,35 +1,62 @@
 package ec.edu.espe.legalsync.model;
 
+import ec.edu.espe.legalsync.exception.ValidationException;
+import java.time.LocalDate;
+
 /**
+ * Composed entity storing metadata and local file path reference of a legal
+ * document linked to a CaseFile (FR-008.1, FR-008.2).
  *
- * @author Josselyn Ulcuango, CodeLex, @ESPE
+ * @author CodeLex Team, ESPE
  */
 public class Document {
-    
+
     private int documentId;
     private String name;
     private String type;
     private String filePath;
-    private String uploadDate;
+    private LocalDate uploadDate;
 
     public Document() {
     }
 
-    public Document(int documentId, String name, String type, String filePath, String uploadDate) {
+    public Document(int documentId, String name, String type, String filePath, LocalDate uploadDate) {
         this.documentId = documentId;
-        this.name = name;
-        this.type = type;
-        this.filePath = filePath;
+        this.name = (name != null) ? name.trim() : "";
+        this.type = (type != null) ? type.trim().toUpperCase() : "";
+        this.filePath = (filePath != null) ? filePath.trim() : "";
         this.uploadDate = uploadDate;
     }
 
+    public void validate() throws ValidationException {
+        if (documentId <= 0) {
+            throw new ValidationException("ERR-DOCUMENT-ID", "El identificador del documento debe ser mayor que cero.");
+        }
+        if (name == null || name.trim().isEmpty()) {
+            throw new ValidationException("ERR-DOCUMENT-NAME", "El nombre del documento es obligatorio.");
+        }
+        if (type == null || type.trim().isEmpty()) {
+            throw new ValidationException("ERR-DOCUMENT-TYPE", "El tipo o formato del documento es obligatorio.");
+        }
+        if (filePath == null || filePath.trim().isEmpty()) {
+            throw new ValidationException("ERR-DOCUMENT-PATH", "La ruta local del archivo del documento es obligatoria.");
+        }
+        if (uploadDate == null) {
+            throw new ValidationException("ERR-DOCUMENT-DATE", "La fecha de carga del documento es obligatoria (AAAA-MM-DD).");
+        }
+    }
+
     public boolean register() {
-        return this.filePath != null && !this.filePath.trim().isEmpty();
+        return this.documentId > 0
+                && this.name != null && !this.name.trim().isEmpty()
+                && this.filePath != null && !this.filePath.trim().isEmpty()
+                && this.uploadDate != null;
     }
 
     public String getDetails() {
-        return String.format("Doc ID: %d | Type: %-10s | Name: %-20s | Date: %-10s | Path: %s",
-                documentId, type, name, uploadDate, filePath);
+        String dateText = (uploadDate != null) ? uploadDate.toString() : "N/A";
+        return String.format("ID Doc: %d | Tipo: %-10s | Nombre: %-22s | Fecha: %-10s | Ruta: %s",
+                documentId, type, name, dateText, filePath);
     }
 
     public int getDocumentId() {
@@ -45,7 +72,9 @@ public class Document {
     }
 
     public void setName(String name) {
-        this.name = name;
+        if (name != null) {
+            this.name = name.trim();
+        }
     }
 
     public String getType() {
@@ -53,7 +82,9 @@ public class Document {
     }
 
     public void setType(String type) {
-        this.type = type;
+        if (type != null) {
+            this.type = type.trim().toUpperCase();
+        }
     }
 
     public String getFilePath() {
@@ -61,14 +92,16 @@ public class Document {
     }
 
     public void setFilePath(String filePath) {
-        this.filePath = filePath;
+        if (filePath != null) {
+            this.filePath = filePath.trim();
+        }
     }
 
-    public String getUploadDate() {
+    public LocalDate getUploadDate() {
         return uploadDate;
     }
 
-    public void setUploadDate(String uploadDate) {
+    public void setUploadDate(LocalDate uploadDate) {
         this.uploadDate = uploadDate;
     }
 
