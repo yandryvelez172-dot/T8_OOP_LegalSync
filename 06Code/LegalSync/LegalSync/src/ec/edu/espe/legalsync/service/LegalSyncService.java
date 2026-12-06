@@ -1,374 +1,277 @@
 package ec.edu.espe.legalsync.service;
 
 import ec.edu.espe.legalsync.exception.LegalSyncException;
+import ec.edu.espe.legalsync.exception.PersistenceException;
+import ec.edu.espe.legalsync.exception.ValidationException;
 import ec.edu.espe.legalsync.model.AuditEntry;
 import ec.edu.espe.legalsync.model.CaseFile;
+import ec.edu.espe.legalsync.model.CaseStatus;
 import ec.edu.espe.legalsync.model.Client;
 import ec.edu.espe.legalsync.model.Deadline;
+import ec.edu.espe.legalsync.model.DeadlineType;
 import ec.edu.espe.legalsync.model.Defendant;
 import ec.edu.espe.legalsync.model.Document;
+import ec.edu.espe.legalsync.model.Evidence;
 import ec.edu.espe.legalsync.model.Expense;
 import ec.edu.espe.legalsync.model.Lawyer;
+import ec.edu.espe.legalsync.model.LegalCategory;
+import ec.edu.espe.legalsync.model.Priority;
+import ec.edu.espe.legalsync.model.Role;
 import ec.edu.espe.legalsync.model.User;
-import ec.edu.espe.legalsync.utils.FileManager;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
+import ec.edu.espe.legalsync.utils.ConsoleInputValidator;
+import ec.edu.espe.legalsync.utils.CsvReportGenerator;
+import ec.edu.espe.legalsync.utils.JsonFileManager;
+import ec.edu.espe.legalsync.utils.LegalSyncStorage;
+import ec.edu.espe.legalsync.utils.ReportExporter;
+import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
+ * Application facade coordinating the modular LegalSync business services
+ * ({@link AuthenticationService}, {@link ClientService}, {@link CaseService},
+ * {@link SearchEngine}, {@link AuditService}, and {@link ReportService}).
  *
- * @author Christopher Torres, CodeLex, @ESPE
+ * @author CodeLex Team, ESPE
  */
-
 public class LegalSyncService {
 
-    private List<User> users;
-    private List<Client> clients;
-    private List<CaseFile> caseFiles;
-    private List<AuditEntry> auditLog;
-    private User currentUser;
+    private final LegalSyncStorage storage;
+    private final ReportExporter reportExporter;
+    private final AuditService auditService;
+    private final AuthenticationService authenticationService;
+    private final ClientService clientService;
+    private final CaseService caseService;
+    private final SearchEngine searchEngine;
+    private final ReportService reportService;
 
     public LegalSyncService() {
-        this.users = FileManager.loadUsersFromJson();
-        this.clients = FileManager.loadClientsFromJson();
-        this.caseFiles = FileManager.loadCasesFromJson(this.clients);
-        this.auditLog = FileManager.loadAuditFromJson();
-        initializeDefaultDataIfEmpty();
+        this(Path.of(""));
     }
 
-    private void initializeDefaultDataIfEmpty() {
-        if (this.users.isEmpty()) {
-            this.users.add(new User(1, "Managing Director", "director@legalsync.com", "dRtor26", "DIRECTOR", true));
-            this.users.add(new User(2, "Senior Partner", "partner@legalsync.com", "ParTner13", "PARTNER", true));
-            this.users.add(new User(3, "Associate Lawyer", "associate@legalsync.com", "assoC23", "ASSOCIATE_LAWYER", true));
-            this.users.add(new User(4, "Junior Lawyer", "junior@legalsync.com", "JunIor31", "JUNIOR_LAWYER", true));
-            this.users.add(new User(5, "Legal Assistant", "assistant@legalsync.com", "asSisT12", "LEGAL_ASSISTANT", true));
-            this.users.add(new User(6, "Firm Secretary", "secretary@legalsync.com", "seC32", "SECRETARY", true));
-            FileManager.saveUsersToJson(this.users);
-        }
-        if (this.clients.isEmpty()) {
-            Client c1 = new Client(1, "1712345678", "Maria Fernanda Gomez", "0991112233", "mgomez@mail.com", "Av. Amazonas, Quito");
-            Client c2 = new Client(2, "1798765432", "Carlos Andres Vaca", "0984445566", "cvaca@mail.com", "San Martin, Quito");
-            this.clients.add(c1);
-            this.clients.add(c2);
-            FileManager.saveClientsToJson(this.clients);
-
-            if (this.caseFiles.isEmpty()) {
-                Defendant d1 = new Defendant(1, "1700112233", "Jorge Luis Perez", "0998887766", "Carcelen, Quito");
-                Lawyer l1 = new Lawyer(1, "Managing Director", "director@legalsync.com", "DIRECTOR", "MAT-17-2020-01");
-                CaseFile cf1 = new CaseFile(101, "17203-2026-00451", "Alimony Claim Gomez vs Perez",
-                        "Summary Proceeding", "FAMILY", "HIGH", "Family Judicial Unit North Quito",
-                        "ACTIVE", "2026-10-10", c1, d1, l1);
-                cf1.addExpense(new Expense(1, 101, "Notarized copies for alimony filing", 5.00, "2026-10-12", false));
-                cf1.addExpense(new Expense(2, 101, "Judicial courier notification fee", 15.00, "2026-10-15", false));
-                cf1.addExpense(new Expense(3, 101, "Initial legal consultation fee", 50.00, "2026-10-10", true));
-                cf1.addDeadline(new Deadline(1, 101, "Single Alimony Hearing", "Prepare income certificates and witnesses",
-                        "HEARING", "2026-11-15", "junior@legalsync.com", false));
-                cf1.addDocument(new Document(1, "Alimony_Lawsuit.pdf", "PDF", "C:\\cases\\101\\Alimony_Lawsuit.pdf", "2026-10-10"));
-                this.caseFiles.add(cf1);
-                FileManager.saveCasesToJson(this.caseFiles);
-            }
+    public LegalSyncService(Path baseDirectory) {
+        JsonFileManager jsonStorage = new JsonFileManager(baseDirectory);
+        CsvReportGenerator csvExporter = new CsvReportGenerator(jsonStorage.getReportsDirectory());
+        this.storage = jsonStorage;
+        this.reportExporter = csvExporter;
+        try {
+            this.storage.initializeStorage();
+            this.auditService = new AuditService(this.storage);
+            this.authenticationService = new AuthenticationService(this.storage, this.auditService);
+            this.clientService = new ClientService(this.storage, this.authenticationService, this.auditService);
+            this.caseService = new CaseService(this.storage, this.authenticationService, this.auditService);
+            this.searchEngine = new SearchEngine();
+            this.reportService = new ReportService(this.reportExporter, this.caseService,
+                    this.authenticationService, this.auditService);
+        } catch (PersistenceException e) {
+            throw new IllegalStateException("Error crítico al inicializar el almacenamiento de LegalSync: " + e.getMessage(), e);
         }
     }
 
-    public void recordAudit(String action, String docketNumber) {
-        String email = (currentUser != null) ? currentUser.getEmail() : "SYSTEM";
-        String role = (currentUser != null) ? currentUser.getRole() : "SYSTEM";
-        String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        this.auditLog.add(new AuditEntry(now, email, role, action, docketNumber));
-        FileManager.saveAuditToJson(this.auditLog);
+    public LegalSyncService(LegalSyncStorage storage, ReportExporter reportExporter) throws PersistenceException {
+        this.storage = storage;
+        this.reportExporter = reportExporter;
+        this.storage.initializeStorage();
+        this.auditService = new AuditService(this.storage);
+        this.authenticationService = new AuthenticationService(this.storage, this.auditService);
+        this.clientService = new ClientService(this.storage, this.authenticationService, this.auditService);
+        this.caseService = new CaseService(this.storage, this.authenticationService, this.auditService);
+        this.searchEngine = new SearchEngine();
+        this.reportService = new ReportService(this.reportExporter, this.caseService,
+                this.authenticationService, this.auditService);
     }
+
+    // --- Modular Service Accessors ---
+
+    public AuditService getAuditService() {
+        return auditService;
+    }
+
+    public AuthenticationService getAuthenticationService() {
+        return authenticationService;
+    }
+
+    public ClientService getClientService() {
+        return clientService;
+    }
+
+    public CaseService getCaseService() {
+        return caseService;
+    }
+
+    public SearchEngine getSearchEngine() {
+        return searchEngine;
+    }
+
+    public ReportService getReportService() {
+        return reportService;
+    }
+
+    // --- Facade Operations (FR-001 through FR-009) ---
 
     public void verifyWritePermission() throws LegalSyncException {
-        if (currentUser == null) {
-            throw new LegalSyncException("ERR-AUTH", "You must be logged in to perform this action.");
-        }
-        if (!currentUser.hasPermission("WRITE")) {
-            throw new LegalSyncException("ERR-ROLE-READONLY",
-                    "Access Denied: Role '" + currentUser.getRole() + "' is restricted to read-only visualization.");
-        }
+        authenticationService.requireWriteAccess();
     }
 
     public void verifyDirectorPermission() throws LegalSyncException {
-        if (currentUser == null || !currentUser.hasPermission("MANAGE_USERS")) {
-            throw new LegalSyncException("ERR-DIRECTOR-ONLY",
-                    "Access Denied: Only the Managing Director (DIRECTOR) can manage user roles and accounts.");
-        }
+        authenticationService.requireDirector();
     }
 
-    // Operation 1 & 2: Authentication and Role Management
     public User authenticate(String email, String password) throws LegalSyncException {
-        for (int i = 0; i < users.size(); i++) {
-            User u = users.get(i);
-            if (u.getEmail().equalsIgnoreCase(email.trim())) {
-                if (!u.isActive()) {
-                    throw new LegalSyncException("ERR-DISABLED", "Account disabled by the Managing Director.");
-                }
-                if (u.login(email, password)) {
-                    this.currentUser = u;
-                    recordAudit("USER_LOGIN", "N/A");
-                    return u;
-                } else {
-                    throw new LegalSyncException("ERR-CREDENTIALS", "Invalid password.");
-                }
-            }
-        }
-        throw new LegalSyncException("ERR-NOT-FOUND", "No registered user found with email: " + email);
+        return authenticationService.login(email, password);
     }
 
-    public void registerOrUpdateUserRole(String name, String email, String password, String role, boolean active)
+    public long getRemainingLoginLockoutSeconds() {
+        return authenticationService.getRemainingLockoutSeconds();
+    }
+
+    public void logout() throws PersistenceException {
+        authenticationService.logout();
+    }
+
+    public void changeCurrentUserPassword(String oldPassword, String newPassword) throws LegalSyncException {
+        authenticationService.changePassword(oldPassword, newPassword);
+    }
+
+    public User registerOrUpdateUserRole(String name, String email, String password, String role, boolean active)
             throws LegalSyncException {
-        verifyDirectorPermission();
-        if (!User.isValidRole(role)) {
-            throw new LegalSyncException("ERR-INVALID-ROLE", "Invalid role specified.");
-        }
-        for (int i = 0; i < users.size(); i++) {
-            User existing = users.get(i);
-            if (existing.getEmail().equalsIgnoreCase(email.trim())) {
-                existing.setRole(role);
-                existing.setActive(active);
-                if (name != null && !name.trim().isEmpty()) {
-                    existing.setName(name.trim());
-                }
-                FileManager.saveUsersToJson(users);
-                recordAudit("UPDATE_USER_ROLE -> " + email + " (" + role + ", active=" + active + ")", "N/A");
-                return;
-            }
-        }
-        int nextId = users.size() + 1;
-        User newUser = new User(nextId, name, email.trim(), password, role.toUpperCase(), active);
-        users.add(newUser);
-        FileManager.saveUsersToJson(users);
-        recordAudit("CREATE_USER -> " + email + " [" + role + "]", "N/A");
+        Role parsedRole = Role.fromString(role);
+        return authenticationService.registerOrUpdateUser(name, email, password, parsedRole, active, "");
     }
 
-    // Operation 3: Client Management
     public Client registerClient(String idNumber, String name, String phone, String email, String address)
             throws LegalSyncException {
-        verifyWritePermission();
-        if (idNumber == null || idNumber.trim().isEmpty() || name == null || name.trim().isEmpty()) {
-            throw new LegalSyncException("ERR-MANDATORY", "Client ID number and name are mandatory.");
-        }
-        int nextId = clients.size() + 1;
-        Client c = new Client(nextId, idNumber.trim(), name.trim(), phone, email, address);
-        clients.add(c);
-        FileManager.saveClientsToJson(clients);
-        recordAudit("REGISTER_CLIENT -> " + c.getName(), "CLIENT-" + nextId);
-        return c;
+        return clientService.registerClient(idNumber, name, phone, email, address);
+    }
+
+    public Client updateClient(int clientId, String name, String phone, String email, String address)
+            throws LegalSyncException {
+        return clientService.updateClient(clientId, name, phone, email, address);
+    }
+
+    public boolean deleteClient(User actor, int clientId) throws LegalSyncException {
+        return clientService.deleteClient(actor, clientId, caseService.getAllCases());
+    }
+
+    public boolean deleteClient(int clientId) throws LegalSyncException {
+        return deleteClient(getCurrentUser(), clientId);
     }
 
     public Client findClientById(int clientId) {
-        for (int i = 0; i < clients.size(); i++) {
-            if (clients.get(i).getClientId() == clientId) {
-                return clients.get(i);
-            }
-        }
-        return null;
+        return clientService.findClientById(clientId);
     }
 
-    // Operation 4: Case Registration & Status Update
+    public List<Client> searchClients(String query) {
+        return clientService.searchClients(query);
+    }
+
     public CaseFile registerCaseFile(int caseId, String docketNumber, String title, String processClass,
             String category, String priority, String judicialUnit, String status, String openingDate,
             Client client, Defendant defendant, Lawyer lawyer) throws LegalSyncException {
-        verifyWritePermission();
-        if (findCaseById(caseId) != null) {
-            throw new LegalSyncException("ERR-DUPLICATE-ID", "A case with ID " + caseId + " already exists.");
-        }
-        CaseFile cf = new CaseFile(caseId, docketNumber, title, processClass, category, priority,
-                judicialUnit, status, openingDate, client, defendant, lawyer);
-        if (!cf.validateMandatoryFields()) {
-            throw new LegalSyncException("ERR-CASE-FIELDS", "Case ID, Docket Number, Title, and Client are mandatory.");
-        }
-        caseFiles.add(cf);
-        FileManager.saveCasesToJson(caseFiles);
-        recordAudit("REGISTER_CASE [" + category + " | " + status + "]", docketNumber);
-        return cf;
+        LegalCategory parsedCategory = LegalCategory.fromString(category);
+        Priority parsedPriority = Priority.fromString(priority);
+        CaseStatus parsedStatus = CaseStatus.fromString(status);
+        LocalDate parsedDate = ConsoleInputValidator.parseDateStrict(openingDate);
+        return caseService.registerCaseFile(caseId, docketNumber, title, processClass,
+                parsedCategory, parsedPriority, judicialUnit, parsedStatus, parsedDate,
+                client, defendant, lawyer);
     }
 
     public void updateCaseStatus(int caseId, String newStatus, String newPriority) throws LegalSyncException {
-        verifyWritePermission();
-        CaseFile cf = findCaseById(caseId);
-        if (cf == null) {
-            throw new LegalSyncException("ERR-CASE-NOT-FOUND", "Case ID " + caseId + " not found.");
-        }
-        if (newStatus != null && !newStatus.trim().isEmpty()) {
-            cf.setStatus(newStatus);
-        }
-        if (newPriority != null && !newPriority.trim().isEmpty()) {
-            cf.setPriority(newPriority);
-        }
-        FileManager.saveCasesToJson(caseFiles);
-        recordAudit("UPDATE_CASE_STATUS -> Status: " + cf.getStatus() + ", Priority: " + cf.getPriority(), cf.getDocketNumber());
+        CaseStatus parsedStatus = (newStatus != null && !newStatus.trim().isEmpty())
+                ? CaseStatus.fromString(newStatus)
+                : null;
+        Priority parsedPriority = (newPriority != null && !newPriority.trim().isEmpty())
+                ? Priority.fromString(newPriority)
+                : null;
+        caseService.updateCaseStatus(caseId, parsedStatus, parsedPriority);
     }
 
-    // Operation 5: Multi-Criteria Search Engine
     public CaseFile findCaseById(int caseId) {
-        for (int i = 0; i < caseFiles.size(); i++) {
-            if (caseFiles.get(i).getCaseId() == caseId) {
-                return caseFiles.get(i);
-            }
-        }
-        return null;
+        return searchEngine.searchByCaseId(caseService.getAllCases(), caseId);
     }
 
     public List<CaseFile> searchByClientName(String query) {
-        List<CaseFile> results = new ArrayList<>();
-        if (query == null) return results;
-        String q = query.trim().toLowerCase();
-        for (int i = 0; i < caseFiles.size(); i++) {
-            CaseFile cf = caseFiles.get(i);
-            if (cf.getClient() != null && cf.getClient().getName().toLowerCase().contains(q)) {
-                results.add(cf);
-            }
-        }
-        return results;
+        return searchEngine.searchByClientName(caseService.getAllCases(), query);
     }
 
-    public List<CaseFile> filterByCategory(String category) {
-        List<CaseFile> results = new ArrayList<>();
-        if (category == null) return results;
-        for (int i = 0; i < caseFiles.size(); i++) {
-            if (caseFiles.get(i).getCategory().equalsIgnoreCase(category.trim())) {
-                results.add(caseFiles.get(i));
-            }
-        }
-        return results;
+    public List<CaseFile> filterByCategory(String category) throws ValidationException {
+        LegalCategory parsed = LegalCategory.fromString(category);
+        return searchEngine.filterByCategory(caseService.getAllCases(), parsed);
     }
 
-    public List<CaseFile> filterByStatus(String status) {
-        List<CaseFile> results = new ArrayList<>();
-        if (status == null) return results;
-        for (int i = 0; i < caseFiles.size(); i++) {
-            if (caseFiles.get(i).getStatus().equalsIgnoreCase(status.trim())) {
-                results.add(caseFiles.get(i));
-            }
-        }
-        return results;
+    public List<CaseFile> filterByStatus(String status) throws ValidationException {
+        CaseStatus parsed = CaseStatus.fromString(status);
+        return searchEngine.filterByStatus(caseService.getAllCases(), parsed);
     }
 
-    // Operation 6: Case Expense & Client Debt Ledger
-    public void addExpenseToCase(int caseId, String description, double amount, String date, boolean paid)
+    public Expense addExpenseToCase(int caseId, String description, double amount, String date, boolean paid)
             throws LegalSyncException {
-        verifyWritePermission();
-        if (amount <= 0) {
-            throw new LegalSyncException("ERR-AMOUNT", "Expense amount must be greater than $0.00.");
-        }
-        CaseFile cf = findCaseById(caseId);
-        if (cf == null) {
-            throw new LegalSyncException("ERR-CASE-NOT-FOUND", "Case ID " + caseId + " not found.");
-        }
-        int nextExpId = cf.getExpenses().size() + 1;
-        Expense exp = new Expense(nextExpId, caseId, description, amount, date, paid);
-        cf.addExpense(exp);
-        FileManager.saveCasesToJson(caseFiles);
-        recordAudit("ADD_EXPENSE ($" + String.format("%.2f", amount) + " - " + description + ")", cf.getDocketNumber());
+        return caseService.addExpense(caseId, description, amount,
+                ConsoleInputValidator.parseDateStrict(date), paid);
     }
 
-    public void markExpenseAsPaid(int caseId, int expenseId) throws LegalSyncException {
-        verifyWritePermission();
-        CaseFile cf = findCaseById(caseId);
-        if (cf == null) {
-            throw new LegalSyncException("ERR-CASE-NOT-FOUND", "Case ID " + caseId + " not found.");
-        }
-        for (int i = 0; i < cf.getExpenses().size(); i++) {
-            Expense ex = cf.getExpenses().get(i);
-            if (ex.getExpenseId() == expenseId) {
-                ex.markAsPaid();
-                FileManager.saveCasesToJson(caseFiles);
-                recordAudit("PAY_EXPENSE (Expense ID " + expenseId + " marked PAID)", cf.getDocketNumber());
-                return;
-            }
-        }
-        throw new LegalSyncException("ERR-EXPENSE-NOT-FOUND", "Expense ID " + expenseId + " not found in Case " + caseId);
+    public Expense markExpenseAsPaid(int caseId, int expenseId) throws LegalSyncException {
+        return caseService.markExpenseAsPaid(caseId, expenseId);
     }
 
-    // Operation 7: Dispositions, Tasks & Schedule Calendar
-    public void addDeadlineToCase(int caseId, String description, String disposition, String type,
+    public Deadline addDeadlineToCase(int caseId, String description, String disposition, String type,
             String targetDate, String assignedUser) throws LegalSyncException {
-        verifyWritePermission();
-        CaseFile cf = findCaseById(caseId);
-        if (cf == null) {
-            throw new LegalSyncException("ERR-CASE-NOT-FOUND", "Case ID " + caseId + " not found.");
-        }
-        int nextDlId = cf.getDeadlines().size() + 1;
-        Deadline dl = new Deadline(nextDlId, caseId, description, disposition, type, targetDate, assignedUser, false);
-        cf.addDeadline(dl);
-        FileManager.saveCasesToJson(caseFiles);
-        recordAudit("ADD_DISPOSITION_TASK (" + type + " on " + targetDate + ")", cf.getDocketNumber());
+        String normalizedType = "JUDICIAL_TASK".equalsIgnoreCase(type) ? "TASK" : type;
+        return caseService.addDeadline(caseId, description, disposition,
+                DeadlineType.fromString(normalizedType),
+                ConsoleInputValidator.parseDateStrict(targetDate), assignedUser);
     }
 
-    public void completeDeadlineTask(int caseId, int deadlineId) throws LegalSyncException {
-        verifyWritePermission();
-        CaseFile cf = findCaseById(caseId);
-        if (cf == null) {
-            throw new LegalSyncException("ERR-CASE-NOT-FOUND", "Case ID " + caseId + " not found.");
-        }
-        for (int i = 0; i < cf.getDeadlines().size(); i++) {
-            Deadline dl = cf.getDeadlines().get(i);
-            if (dl.getDeadlineId() == deadlineId) {
-                dl.markCompleted();
-                FileManager.saveCasesToJson(caseFiles);
-                recordAudit("COMPLETE_TASK (Task ID " + deadlineId + ")", cf.getDocketNumber());
-                return;
-            }
-        }
-        throw new LegalSyncException("ERR-TASK-NOT-FOUND", "Task ID " + deadlineId + " not found in Case " + caseId);
+    public Deadline completeDeadlineTask(int caseId, int deadlineId) throws LegalSyncException {
+        return caseService.completeDeadline(caseId, deadlineId);
     }
 
     public List<Deadline> getAllScheduleDeadlines() {
-        List<Deadline> all = new ArrayList<>();
-        for (int i = 0; i < caseFiles.size(); i++) {
-            all.addAll(caseFiles.get(i).getDeadlines());
-        }
-        return all;
+        return caseService.getChronologicalSchedule();
     }
 
-    // Operation 8: Document & Evidence Path Registration
-    public void attachDocumentToCase(int caseId, String name, String type, String filePath, String uploadDate)
+    public Document attachDocumentToCase(int caseId, String name, String type, String filePath, String uploadDate)
             throws LegalSyncException {
-        verifyWritePermission();
-        CaseFile cf = findCaseById(caseId);
-        if (cf == null) {
-            throw new LegalSyncException("ERR-CASE-NOT-FOUND", "Case ID " + caseId + " not found.");
-        }
-        int nextDocId = cf.getDocuments().size() + 1;
-        Document doc = new Document(nextDocId, name, type, filePath, uploadDate);
-        cf.addDocument(doc);
-        FileManager.saveCasesToJson(caseFiles);
-        recordAudit("ATTACH_DOCUMENT (" + name + ")", cf.getDocketNumber());
+        return caseService.attachDocument(caseId, name, type, filePath,
+                ConsoleInputValidator.parseDateStrict(uploadDate));
     }
 
-    // Operation 9: CSV Report Generation
-    public boolean exportAllReportsToCsv() {
-        boolean ok = FileManager.generateCsvReports(caseFiles);
-        if (ok) {
-            recordAudit("EXPORT_CSV_REPORTS (cases_report.csv & billing_report.csv)", "ALL");
-        }
-        return ok;
+    public Evidence attachEvidenceToCase(int caseId, String description, String type, String filePath,
+            String collectionDate) throws LegalSyncException {
+        return caseService.attachEvidence(caseId, description, type, filePath,
+                ConsoleInputValidator.parseDateStrict(collectionDate));
+    }
+
+    public boolean exportAllReportsToCsv() throws LegalSyncException {
+        return !reportService.exportAllReports().isEmpty();
+    }
+
+    public List<AuditEntry> getAuditLog() throws LegalSyncException {
+        return auditService.getAuditLog(authenticationService.getCurrentUser());
     }
 
     public List<User> getUsers() {
-        return users;
+        return authenticationService.getAllUsers();
+    }
+
+    public List<User> getActiveUsers() {
+        return authenticationService.getActiveUsers();
     }
 
     public List<Client> getClients() {
-        return clients;
+        return clientService.getAllClients();
     }
 
     public List<CaseFile> getCaseFiles() {
-        return caseFiles;
-    }
-
-    public List<AuditEntry> getAuditLog() {
-        return auditLog;
+        return caseService.getAllCases();
     }
 
     public User getCurrentUser() {
-        return currentUser;
+        return authenticationService.getCurrentUser();
     }
 
     public void setCurrentUser(User currentUser) {
-        this.currentUser = currentUser;
+        authenticationService.setCurrentUser(currentUser);
     }
 }
