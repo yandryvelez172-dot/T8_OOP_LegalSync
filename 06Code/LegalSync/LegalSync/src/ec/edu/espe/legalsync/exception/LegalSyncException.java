@@ -1,10 +1,13 @@
 package ec.edu.espe.legalsync.exception;
 
 /**
+ * Base checked exception for all domain and operational errors in LegalSync.
  *
- * @author Yandry Velez, Codelex, @ESPE
+ * @author CodeLex Team, ESPE
  */
 public class LegalSyncException extends Exception {
+
+    private static final long serialVersionUID = 1L;
 
     private String errorCode;
 
@@ -15,7 +18,12 @@ public class LegalSyncException extends Exception {
 
     public LegalSyncException(String errorCode, String message) {
         super(message);
-        this.errorCode = errorCode;
+        this.errorCode = (errorCode != null && !errorCode.trim().isEmpty()) ? errorCode : "ERR-GENERAL";
+    }
+
+    public LegalSyncException(String errorCode, String message, Throwable cause) {
+        super(message, cause);
+        this.errorCode = (errorCode != null && !errorCode.trim().isEmpty()) ? errorCode : "ERR-GENERAL";
     }
 
     public String getErrorCode() {
@@ -23,6 +31,8 @@ public class LegalSyncException extends Exception {
     }
 
     public void setErrorCode(String errorCode) {
-        this.errorCode = errorCode;
+        if (errorCode != null && !errorCode.trim().isEmpty()) {
+            this.errorCode = errorCode;
+        }
     }
 }

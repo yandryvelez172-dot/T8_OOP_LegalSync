@@ -6,3 +6,9 @@
 **/target/
 *.class
 .DS_Store
+
+# Ignorar credenciales locales de MongoDB Atlas
+**/config/mongo.properties
+06Code/LegalSync/LegalSync/config/mongo.properties
+# Archivos internos de flujo
+AGENTS.md
