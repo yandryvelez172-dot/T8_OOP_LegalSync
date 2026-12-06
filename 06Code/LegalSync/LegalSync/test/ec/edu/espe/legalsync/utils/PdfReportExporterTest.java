@@ -1,0 +1,196 @@
+package ec.edu.espe.legalsync.utils;
+
+import ec.edu.espe.legalsync.exception.LegalSyncException;
+import ec.edu.espe.legalsync.model.AuditEntry;
+import ec.edu.espe.legalsync.model.CaseFile;
+import ec.edu.espe.legalsync.model.CaseStatus;
+import ec.edu.espe.legalsync.model.Client;
+import ec.edu.espe.legalsync.model.DeadlineType;
+import ec.edu.espe.legalsync.model.Defendant;
+import ec.edu.espe.legalsync.model.Lawyer;
+import ec.edu.espe.legalsync.model.LegalCategory;
+import ec.edu.espe.legalsync.model.Priority;
+import ec.edu.espe.legalsync.service.LegalSyncService;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+/**
+ * Unit tests verifying pure-Java PDF 1.4 export, multi-page pagination, valid
+ * {@code %PDF-1.4} header and cross-reference structure, and audit logging via
+ * {@code ReportService}.
+ *
+ * @author CodeLex Team, ESPE
+ */
+public class PdfReportExporterTest {
+
+    private Path tempDir;
+
+    @Before
+    public void setUp() throws IOException {
+        tempDir = Files.createTempDirectory("legalsync-pdf-test-");
+    }
+
+    @After
+    public void tearDown() throws IOException {
+        if (tempDir != null && Files.exists(tempDir)) {
+            try (Stream<Path> walk = Files.walk(tempDir)) {
+                walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                    try {
+                        Files.deleteIfExists(path);
+                    } catch (IOException ignored) {
+                        // Best-effort cleanup
+                    }
+                });
+            }
+        }
+    }
+
+    @Test
+    public void testExportsValidMultiPagePdf14FileWithoutExternalLibraries() throws Exception {
+        String[] headers = {"ID", "Código Juicio", "Cliente", "Categoría", "Estado", "Deuda (USD)"};
+        List<String[]> rows = new ArrayList<>();
+        for (int i = 1; i <= 45; i++) {
+            rows.add(new String[]{
+                String.valueOf(100 + i),
+                "17203-2026-00" + String.format("%03d", i),
+                "María José Peña #" + i + " (vs. Ibáñez)",
+                "Niñez y Familia",
+                (i % 2 == 0) ? "ACTIVO" : "PASIVO",
+                String.format("$%.2f", i * 12.50)
+            });
+        }
+        List<String> summary = List.of(
+                "Total de expedientes evaluados: 45",
+                "Total consolidado de deuda: $12937.50"
+        );
+
+        Path pdfOut = tempDir.resolve("reports").resolve("expedientes_oficial.pdf");
+        Path created = PdfReportExporter.exportTableToPdf(
+                pdfOut,
+                "Reporte Consolidado de Expedientes Judiciales",
+                "Director Principal (director@legalsync.ec)",
+                headers,
+                rows,
+                summary
+        );
+
+        assertTrue(Files.exists(created));
+        byte[] bytes = Files.readAllBytes(created);
+        assertTrue("El archivo PDF generado no puede estar vacío.", bytes.length > 500);
+
+        String asciiText = new String(bytes, StandardCharsets.ISO_8859_1);
+        assertTrue("El archivo debe iniciar con cabecera %PDF-1.4", asciiText.startsWith("%PDF-1.4"));
+        assertTrue("El PDF debe incluir tabla xref", asciiText.contains("\nxref\n"));
+        assertTrue("El PDF debe finalizar con %%EOF", asciiText.trim().endsWith("%%EOF"));
+        assertTrue("El PDF debe contener múltiples páginas para 45 filas",
+                asciiText.contains("Página 2 de "));
+    }
+
+    @Test
+    public void testReportServiceExportsPdfAndLogsAuditEntry() throws IOException, LegalSyncException {
+        LegalSyncService service = new LegalSyncService(tempDir);
+        service.authenticate("director@legalsync.ec", "admin123");
+
+        Path pdfOut = tempDir.resolve("reports").resolve("facturacion_oficial.pdf");
+        Path generated = service.getReportService().exportReportToPdf(
+                pdfOut,
+                "Reporte de Facturación y Deudas",
+                new String[]{"ID Caso", "Cliente", "Deuda Pendiente", "Estado"},
+                java.util.Collections.singletonList(new String[]{"101", "María José Peña", "$20.00", "PENDIENTE"}),
+                List.of("Total pendiente: $20.00")
+        );
+
+        assertTrue(Files.exists(generated));
+        String header = Files.readString(generated, StandardCharsets.ISO_8859_1);
+        assertTrue(header.startsWith("%PDF-1.4"));
+
+        List<AuditEntry> audits = service.getAuditLog();
+        assertTrue(audits.stream().anyMatch(a ->
+                a.getAction() != null && a.getAction().startsWith("EXPORT_PDF_REPORT")));
+    }
+
+    @Test
+    public void testExportCaseDossierPdfGeneratesValidPdfAndAuditEntry() throws Exception {
+        LegalSyncService service = new LegalSyncService(tempDir);
+        service.authenticate("director@legalsync.ec", "admin123");
+
+        Client client = service.registerClient("1715489632", "María José Peña",
+                "0991234567", "mpena@correo.ec", "Av. 6 de Diciembre, Quito");
+        Defendant def = service.getClientService().createValidatedDefendant(
+                201, "1708899441", "Jorge Luis Ibáñez", "0994455667", "Carcelén, Quito");
+        Lawyer lawyer = service.getAuthenticationService().getLawyers().get(0);
+
+        CaseFile created = service.getCaseService().registerCaseFile(
+                201, "17203-2026-00999", "Juicio Ejecutivo de Cobro",
+                "Procedimiento Ejecutivo", LegalCategory.CIVIL, Priority.HIGH,
+                "Unidad Judicial Civil Quito", CaseStatus.ACTIVE,
+                LocalDate.of(2026, 11, 1), client, def, lawyer);
+        service.getCaseService().addDeadline(
+                created.getCaseId(), "Audiencia Única", "Presentar pruebas documentales",
+                DeadlineType.HEARING, LocalDate.of(2026, 12, 15), lawyer.getEmail());
+        service.getCaseService().addExpense(
+                created.getCaseId(), "Tasa judicial", 45.00, LocalDate.of(2026, 11, 2), false);
+
+        Path pdfOut = tempDir.resolve("reports").resolve("LegalSync_Expediente_17203-2026-00999.pdf");
+        Path generated = service.getReportService().exportCaseDossierPdf(created, pdfOut);
+
+        assertTrue(Files.exists(generated));
+        String content = Files.readString(generated, StandardCharsets.ISO_8859_1);
+        assertTrue(content.startsWith("%PDF-1.4"));
+        assertTrue(content.contains("17203-2026-00999"));
+        assertTrue(content.contains("Audiencia"));
+        assertTrue(content.trim().endsWith("%%EOF"));
+
+        List<AuditEntry> audits = service.getAuditLog();
+        assertTrue(audits.stream().anyMatch(a ->
+                a.getAction() != null && a.getAction().contains("EXPORT_CASE_DOSSIER_PDF")));
+    }
+
+    @Test
+    public void testExportCaseBillingPdfGeneratesValidPdfAndAuditEntry() throws Exception {
+        LegalSyncService service = new LegalSyncService(tempDir);
+        service.authenticate("director@legalsync.ec", "admin123");
+
+        Client client = service.registerClient("1715489632", "María José Peña",
+                "0991234567", "mpena@correo.ec", "Av. 6 de Diciembre, Quito");
+        Defendant def = service.getClientService().createValidatedDefendant(
+                202, "1708899441", "Jorge Luis Ibáñez", "0994455667", "Carcelén, Quito");
+        Lawyer lawyer = service.getAuthenticationService().getLawyers().get(0);
+
+        CaseFile created = service.getCaseService().registerCaseFile(
+                202, "17203-2026-01010", "Demanda de Alimentos",
+                "Procedimiento Sumario", LegalCategory.FAMILY, Priority.MEDIUM,
+                "Unidad Judicial Familia Norte", CaseStatus.ACTIVE,
+                LocalDate.of(2026, 11, 5), client, def, lawyer);
+        service.getCaseService().addExpense(
+                created.getCaseId(), "Honorarios iniciales", 150.00, LocalDate.of(2026, 11, 6), true);
+        service.getCaseService().addExpense(
+                created.getCaseId(), "Copias certificadas", 18.50, LocalDate.of(2026, 11, 8), false);
+
+        Path pdfOut = tempDir.resolve("reports").resolve("LegalSync_Facturacion_17203-2026-01010.pdf");
+        Path generated = service.getReportService().exportCaseBillingPdf(created, pdfOut);
+
+        assertTrue(Files.exists(generated));
+        String content = Files.readString(generated, StandardCharsets.ISO_8859_1);
+        assertTrue(content.startsWith("%PDF-1.4"));
+        assertTrue(content.contains("17203-2026-01010"));
+        assertTrue(content.contains("168.50"));
+        assertTrue(content.contains("18.50"));
+        assertTrue(content.trim().endsWith("%%EOF"));
+
+        List<AuditEntry> audits = service.getAuditLog();
+        assertTrue(audits.stream().anyMatch(a ->
+                a.getAction() != null && a.getAction().contains("EXPORT_CASE_BILLING_PDF")));
+    }
+}
