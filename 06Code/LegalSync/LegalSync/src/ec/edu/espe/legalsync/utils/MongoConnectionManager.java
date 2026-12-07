@@ -11,6 +11,7 @@ import com.mongodb.client.MongoDatabase;
 import ec.edu.espe.legalsync.exception.PersistenceException;
 import java.io.IOException;
 import java.io.Reader;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,9 +21,12 @@ import org.bson.Document;
 
 /**
  * Manages the MongoDB Atlas client lifecycle using {@link ServerApiVersion#V1}.
- * Reads connection credentials securely from the environment variable
- * {@code LEGALSYNC_MONGO_URI} or, as a fallback, from the local ignored file
- * {@code config/mongo.properties}.
+ * Resolves connection credentials using a portable three-tier cascade:
+ * <ol>
+ *   <li>Environment variable {@code LEGALSYNC_MONGO_URI} (and optional {@code LEGALSYNC_MONGO_DB}).</li>
+ *   <li>User profile file {@code <user.home>/.legalsync/mongo.properties}.</li>
+ *   <li>Project-relative local ignored file {@code config/mongo.properties}.</li>
+ * </ol>
  *
  * @author CodeLex Team, ESPE
  */
@@ -30,6 +34,7 @@ public class MongoConnectionManager implements AutoCloseable {
 
     public static final String ENV_MONGO_URI = "LEGALSYNC_MONGO_URI";
     public static final String ENV_MONGO_DATABASE = "LEGALSYNC_MONGO_DB";
+    public static final String USER_CONFIG_DIRECTORY = ".legalsync";
     public static final String CONFIG_DIRECTORY = "config";
     public static final String CONFIG_FILE_NAME = "mongo.properties";
     public static final String PROP_URI = "mongodb.uri";
@@ -50,13 +55,28 @@ public class MongoConnectionManager implements AutoCloseable {
     }
 
     public MongoConnectionManager(Path baseDirectory) throws PersistenceException {
+        this(baseDirectory, getDefaultUserPropertiesPath());
+    }
+
+    MongoConnectionManager(Path baseDirectory, Path userPropertiesPath) throws PersistenceException {
+        this(baseDirectory, userPropertiesPath,
+                System.getenv(ENV_MONGO_URI), System.getenv(ENV_MONGO_DATABASE));
+    }
+
+    MongoConnectionManager(Path baseDirectory, Path userPropertiesPath,
+            String envUri, String envDb) throws PersistenceException {
         Path safeBase = (baseDirectory != null) ? baseDirectory : Path.of("");
-        ConfigResolution resolution = resolveConfiguration(safeBase);
+        ConfigResolution resolution = resolveConfiguration(safeBase, userPropertiesPath, envUri, envDb);
         if (!isUsableUri(resolution.uri())) {
+            Path resolvedUserPath = (userPropertiesPath != null)
+                    ? userPropertiesPath
+                    : getDefaultUserPropertiesPath();
             throw new PersistenceException("ERR-MONGO-CONFIG",
                     "No se encontró una cadena de conexión válida de MongoDB Atlas. "
                     + "Configure la variable de entorno " + ENV_MONGO_URI
-                    + " o el archivo " + safeBase.resolve(CONFIG_DIRECTORY).resolve(CONFIG_FILE_NAME) + ".");
+                    + ", el archivo de usuario " + resolvedUserPath
+                    + " o el archivo del proyecto "
+                    + safeBase.resolve(CONFIG_DIRECTORY).resolve(CONFIG_FILE_NAME) + ".");
         }
         this.connectionUri = resolution.uri();
         this.databaseName = resolution.databaseName();
@@ -69,16 +89,103 @@ public class MongoConnectionManager implements AutoCloseable {
                     "La cadena de conexión de MongoDB Atlas no es válida.");
         }
         this.connectionUri = connectionUri.trim();
-        this.databaseName = (databaseName != null && !databaseName.trim().isEmpty())
-                ? databaseName.trim()
-                : DEFAULT_DATABASE;
+        this.databaseName = normalizeDatabaseName(databaseName);
         this.configSource = "direct-parameter";
     }
 
+    /**
+     * Returns the default portable user-profile properties path:
+     * {@code <user.home>/.legalsync/mongo.properties}.
+     *
+     * @return default user properties file path
+     */
+    public static Path getDefaultUserPropertiesPath() {
+        String userHome = System.getProperty("user.home", "");
+        return Path.of(userHome, USER_CONFIG_DIRECTORY, CONFIG_FILE_NAME);
+    }
+
     public static boolean isConfigured(Path baseDirectory) {
+        return isConfigured(baseDirectory, getDefaultUserPropertiesPath());
+    }
+
+    static boolean isConfigured(Path baseDirectory, Path userPropertiesPath) {
+        return isConfigured(baseDirectory, userPropertiesPath,
+                System.getenv(ENV_MONGO_URI), System.getenv(ENV_MONGO_DATABASE));
+    }
+
+    static boolean isConfigured(Path baseDirectory, Path userPropertiesPath,
+            String envUri, String envDb) {
         Path safeBase = (baseDirectory != null) ? baseDirectory : Path.of("");
-        ConfigResolution resolution = resolveConfiguration(safeBase);
+        ConfigResolution resolution = resolveConfiguration(safeBase, userPropertiesPath, envUri, envDb);
         return isUsableUri(resolution.uri());
+    }
+
+    /**
+     * Validates the provided URI, creates a temporary connection manager,
+     * executes a live {@code ping} against MongoDB Atlas, and closes all
+     * resources via {@code try-with-resources}.
+     *
+     * @param uri          MongoDB Atlas connection string
+     * @param databaseName target database name (defaults to {@link #DEFAULT_DATABASE})
+     * @return {@code true} if the cluster responded cleanly to ping
+     * @throws PersistenceException if the URI is unusable or the cluster cannot be reached
+     */
+    public static boolean testConnection(String uri, String databaseName) throws PersistenceException {
+        if (!isUsableUri(uri)) {
+            throw new PersistenceException("ERR-MONGO-CONFIG",
+                    "La cadena de conexión de MongoDB Atlas no es válida. "
+                    + "Debe comenzar con mongodb+srv:// o mongodb:// y no contener marcadores de ejemplo.");
+        }
+        try (MongoConnectionManager tempManager = new MongoConnectionManager(uri, databaseName)) {
+            return tempManager.ping();
+        }
+    }
+
+    /**
+     * Validates and persists MongoDB Atlas connection properties into the
+     * portable user profile file {@code <user.home>/.legalsync/mongo.properties}.
+     *
+     * @param uri          MongoDB Atlas connection string
+     * @param databaseName target database name (defaults to {@link #DEFAULT_DATABASE})
+     * @return path where the properties file was saved
+     * @throws PersistenceException if the URI is unusable or the file cannot be written
+     */
+    public static Path saveUserProperties(String uri, String databaseName) throws PersistenceException {
+        return saveUserProperties(uri, databaseName, getDefaultUserPropertiesPath());
+    }
+
+    static Path saveUserProperties(String uri, String databaseName, Path targetPropertiesPath)
+            throws PersistenceException {
+        if (!isUsableUri(uri)) {
+            throw new PersistenceException("ERR-MONGO-CONFIG",
+                    "La cadena de conexión de MongoDB Atlas no es válida. "
+                    + "Debe comenzar con mongodb+srv:// o mongodb:// y no contener marcadores de ejemplo.");
+        }
+        if (targetPropertiesPath == null) {
+            throw new PersistenceException("ERR-MONGO-SAVE-CONFIG",
+                    "No se especificó una ruta válida para guardar la configuración de MongoDB Atlas.");
+        }
+
+        String cleanUri = uri.trim();
+        String cleanDb = normalizeDatabaseName(databaseName);
+        Properties props = new Properties();
+        props.setProperty(PROP_URI, cleanUri);
+        props.setProperty(PROP_DATABASE, cleanDb);
+
+        try {
+            Path parentDir = targetPropertiesPath.toAbsolutePath().getParent();
+            if (parentDir != null && !Files.exists(parentDir)) {
+                Files.createDirectories(parentDir);
+            }
+            try (Writer writer = Files.newBufferedWriter(targetPropertiesPath, StandardCharsets.UTF_8)) {
+                props.store(writer, "LegalSync MongoDB Atlas user configuration");
+            }
+            return targetPropertiesPath;
+        } catch (IOException e) {
+            throw new PersistenceException("ERR-MONGO-SAVE-CONFIG",
+                    "No se pudo guardar la configuración de MongoDB Atlas en "
+                    + targetPropertiesPath + ": " + e.getMessage(), e);
+        }
     }
 
     public synchronized MongoClient getClient() throws PersistenceException {
@@ -159,35 +266,62 @@ public class MongoConnectionManager implements AutoCloseable {
         return uri;
     }
 
-    private static ConfigResolution resolveConfiguration(Path baseDirectory) {
-        String envUri = System.getenv(ENV_MONGO_URI);
-        String envDb = System.getenv(ENV_MONGO_DATABASE);
+    static ConfigResolution resolveConfiguration(Path baseDirectory) {
+        return resolveConfiguration(baseDirectory, getDefaultUserPropertiesPath(),
+                System.getenv(ENV_MONGO_URI), System.getenv(ENV_MONGO_DATABASE));
+    }
+
+    static ConfigResolution resolveConfiguration(Path baseDirectory, Path userPropertiesPath,
+            String envUri, String envDb) {
+        // 1) Environment variables take highest precedence
         if (isUsableUri(envUri)) {
-            String db = (envDb != null && !envDb.trim().isEmpty()) ? envDb.trim() : DEFAULT_DATABASE;
-            return new ConfigResolution(envUri.trim(), db, "env:" + ENV_MONGO_URI);
+            return new ConfigResolution(envUri.trim(), normalizeDatabaseName(envDb), "env:" + ENV_MONGO_URI);
         }
 
-        Path propertiesPath = baseDirectory.resolve(CONFIG_DIRECTORY).resolve(CONFIG_FILE_NAME);
-        if (Files.exists(propertiesPath)) {
-            Properties props = new Properties();
-            try (Reader reader = Files.newBufferedReader(propertiesPath, StandardCharsets.UTF_8)) {
-                props.load(reader);
-                String fileUri = props.getProperty(PROP_URI, "").trim();
-                String fileDb = props.getProperty(PROP_DATABASE, DEFAULT_DATABASE).trim();
-                if (fileDb.isEmpty()) {
-                    fileDb = DEFAULT_DATABASE;
-                }
-                if (isUsableUri(fileUri)) {
-                    return new ConfigResolution(fileUri, fileDb, propertiesPath.toString());
-                }
-            } catch (IOException ignored) {
-                // Handled as unconfigured if properties cannot be read
+        // 2) Portable user profile configuration: <user.home>/.legalsync/mongo.properties
+        if (userPropertiesPath != null) {
+            ConfigResolution userResolution = readPropertiesFile(userPropertiesPath);
+            if (userResolution != null) {
+                return userResolution;
             }
         }
+
+        // 3) Project-relative local ignored file: <baseDirectory>/config/mongo.properties
+        Path safeBase = (baseDirectory != null) ? baseDirectory : Path.of("");
+        Path projectPropertiesPath = safeBase.resolve(CONFIG_DIRECTORY).resolve(CONFIG_FILE_NAME);
+        ConfigResolution projectResolution = readPropertiesFile(projectPropertiesPath);
+        if (projectResolution != null) {
+            return projectResolution;
+        }
+
         return new ConfigResolution("", DEFAULT_DATABASE, "none");
     }
 
-    private static boolean isUsableUri(String uri) {
+    private static ConfigResolution readPropertiesFile(Path propertiesPath) {
+        if (propertiesPath == null || !Files.isRegularFile(propertiesPath)) {
+            return null;
+        }
+        Properties props = new Properties();
+        try (Reader reader = Files.newBufferedReader(propertiesPath, StandardCharsets.UTF_8)) {
+            props.load(reader);
+            String fileUri = props.getProperty(PROP_URI, "").trim();
+            String fileDb = normalizeDatabaseName(props.getProperty(PROP_DATABASE, DEFAULT_DATABASE));
+            if (isUsableUri(fileUri)) {
+                return new ConfigResolution(fileUri, fileDb, propertiesPath.toString());
+            }
+        } catch (IOException ignored) {
+            // Treated as unconfigured if the properties file cannot be read
+        }
+        return null;
+    }
+
+    private static String normalizeDatabaseName(String databaseName) {
+        return (databaseName != null && !databaseName.trim().isEmpty())
+                ? databaseName.trim()
+                : DEFAULT_DATABASE;
+    }
+
+    public static boolean isUsableUri(String uri) {
         if (uri == null) {
             return false;
         }
@@ -201,6 +335,6 @@ public class MongoConnectionManager implements AutoCloseable {
         return !trimmed.contains("<usuario>") && !trimmed.contains("<password>") && !trimmed.contains("<cluster>");
     }
 
-    private record ConfigResolution(String uri, String databaseName, String source) {
+    record ConfigResolution(String uri, String databaseName, String source) {
     }
 }

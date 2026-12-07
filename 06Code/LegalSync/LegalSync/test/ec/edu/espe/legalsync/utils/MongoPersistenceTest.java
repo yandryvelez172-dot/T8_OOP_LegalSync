@@ -98,6 +98,117 @@ public class MongoPersistenceTest {
     }
 
     @Test
+    public void testConfigurationCascadePrecedenceEnvOverUserOverProject() throws Exception {
+        Path projectDir = tempDir.resolve("project");
+        Path projectConfigDir = projectDir.resolve(MongoConnectionManager.CONFIG_DIRECTORY);
+        Files.createDirectories(projectConfigDir);
+        Path projectPropsFile = projectConfigDir.resolve(MongoConnectionManager.CONFIG_FILE_NAME);
+
+        Path userPropsFile = tempDir.resolve("fake-home")
+                .resolve(MongoConnectionManager.USER_CONFIG_DIRECTORY)
+                .resolve(MongoConnectionManager.CONFIG_FILE_NAME);
+
+        String projectUri = "mongodb+srv://projuser:projpass@project.example.mongodb.net/?retryWrites=true";
+        String userUri = "mongodb+srv://homeuser:homepass@userprofile.example.mongodb.net/?retryWrites=true";
+        String envUri = "mongodb+srv://envuser:envpass@envcluster.example.mongodb.net/?retryWrites=true";
+
+        // 0) Unconfigured when all three cascade tiers are absent
+        assertFalse(MongoConnectionManager.isConfigured(projectDir, userPropsFile, null, null));
+        try {
+            new MongoConnectionManager(projectDir, userPropsFile, null, null);
+            fail("Expected PersistenceException when no cascade tier is configured.");
+        } catch (PersistenceException ex) {
+            assertEquals("ERR-MONGO-CONFIG", ex.getErrorCode());
+        }
+
+        // 1) Project-relative config/mongo.properties used when env and user profile are absent
+        Files.writeString(projectPropsFile,
+                "mongodb.uri=" + projectUri + "\n"
+                + "mongodb.database=project_db\n",
+                StandardCharsets.UTF_8);
+        assertTrue(MongoConnectionManager.isConfigured(projectDir, userPropsFile, null, null));
+        try (MongoConnectionManager manager = new MongoConnectionManager(projectDir, userPropsFile, null, null)) {
+            assertEquals("project_db", manager.getDatabaseName());
+            assertEquals(projectPropsFile.toString(), manager.getConfigSource());
+            assertTrue(manager.getMaskedUri().contains("@project.example.mongodb.net"));
+            assertFalse(manager.getMaskedUri().contains("projpass"));
+        }
+
+        // 2) Portable user profile (~/.legalsync/mongo.properties) overrides project file
+        MongoConnectionManager.saveUserProperties(userUri, "user_profile_db", userPropsFile);
+        try (MongoConnectionManager manager = new MongoConnectionManager(projectDir, userPropsFile, null, null)) {
+            assertEquals("user_profile_db", manager.getDatabaseName());
+            assertEquals(userPropsFile.toString(), manager.getConfigSource());
+            assertTrue(manager.getMaskedUri().contains("@userprofile.example.mongodb.net"));
+            assertFalse(manager.getMaskedUri().contains("homepass"));
+        }
+
+        // 3) Environment variable LEGALSYNC_MONGO_URI overrides both user profile and project file
+        try (MongoConnectionManager manager = new MongoConnectionManager(projectDir, userPropsFile, envUri, "env_db")) {
+            assertEquals("env_db", manager.getDatabaseName());
+            assertEquals("env:" + MongoConnectionManager.ENV_MONGO_URI, manager.getConfigSource());
+            assertTrue(manager.getMaskedUri().contains("@envcluster.example.mongodb.net"));
+            assertFalse(manager.getMaskedUri().contains("envpass"));
+        }
+
+        // 4) Placeholder in user profile safely falls back to valid project file
+        Files.writeString(userPropsFile,
+                "mongodb.uri=mongodb+srv://<usuario>:<password>@<cluster>.mongodb.net/\n"
+                + "mongodb.database=ignored_db\n",
+                StandardCharsets.UTF_8);
+        try (MongoConnectionManager manager = new MongoConnectionManager(projectDir, userPropsFile, "", "")) {
+            assertEquals("project_db", manager.getDatabaseName());
+            assertEquals(projectPropsFile.toString(), manager.getConfigSource());
+        }
+    }
+
+    @Test
+    public void testSaveUserPropertiesCreatesDirectoryAndRoundTrips() throws Exception {
+        Path projectDir = tempDir.resolve("empty-project");
+        Files.createDirectories(projectDir);
+        Path targetUserProps = tempDir.resolve("isolated-home")
+                .resolve(MongoConnectionManager.USER_CONFIG_DIRECTORY)
+                .resolve(MongoConnectionManager.CONFIG_FILE_NAME);
+
+        assertFalse(Files.exists(targetUserProps));
+
+        // Reject invalid or placeholder URIs without creating the file
+        try {
+            MongoConnectionManager.saveUserProperties("invalid-uri", "custom_db", targetUserProps);
+            fail("Expected PersistenceException for invalid URI.");
+        } catch (PersistenceException ex) {
+            assertEquals("ERR-MONGO-CONFIG", ex.getErrorCode());
+        }
+        assertFalse(Files.exists(targetUserProps));
+
+        try {
+            MongoConnectionManager.testConnection("mongodb+srv://<usuario>:<password>@<cluster>.mongodb.net/", "legalsync_db");
+            fail("Expected PersistenceException for placeholder URI in testConnection.");
+        } catch (PersistenceException ex) {
+            assertEquals("ERR-MONGO-CONFIG", ex.getErrorCode());
+        }
+
+        // Save valid URI and database, verifying directory creation and UTF-8 round-trip
+        String uri = "mongodb+srv://atlasUser:P%40ssw0rd_2026@cluster-demo.example.mongodb.net/?retryWrites=true&w=majority";
+        Path savedPath = MongoConnectionManager.saveUserProperties(uri, "legalsync_prod", targetUserProps);
+        assertEquals(targetUserProps, savedPath);
+        assertTrue(Files.isRegularFile(savedPath));
+
+        try (MongoConnectionManager manager = new MongoConnectionManager(projectDir, targetUserProps, null, null)) {
+            assertEquals("legalsync_prod", manager.getDatabaseName());
+            assertEquals(targetUserProps.toString(), manager.getConfigSource());
+            assertEquals("mongodb+srv://***:***@cluster-demo.example.mongodb.net/?retryWrites=true&w=majority",
+                    manager.getMaskedUri());
+        }
+
+        // Blank database name defaults cleanly to legalsync_db
+        MongoConnectionManager.saveUserProperties(uri, "   ", targetUserProps);
+        try (MongoConnectionManager manager = new MongoConnectionManager(projectDir, targetUserProps, null, null)) {
+            assertEquals(MongoConnectionManager.DEFAULT_DATABASE, manager.getDatabaseName());
+        }
+    }
+
+    @Test
     public void testBsonRoundTripPreservesPolymorphicUsersAndFullCaseFile() throws LegalSyncException {
         Gson gson = JsonFileManager.createConfiguredGson();
 

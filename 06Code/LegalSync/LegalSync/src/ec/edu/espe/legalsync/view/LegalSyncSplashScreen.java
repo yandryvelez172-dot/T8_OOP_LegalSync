@@ -36,7 +36,8 @@ import javax.swing.Timer;
 /**
  * Corporate undecorated NetBeans JFrame Splash Screen for LegalSync. Executes
  * real staged startup initialization via {@link SwingWorker} (theme/resources,
- * bounded MongoDB Atlas connection with ~8 s timeout and local JSON fallback,
+ * strict MongoDB Atlas cloud connection via {@link GuiStorageSession#connectToAtlas}
+ * with interactive configuration via {@link DlgMongoConfig} on failure,
  * user/data loading, and login preparation), renders a smooth ~30 fps Java2D
  * animated canvas (logo fade/scale ease-out, subtle golden radial halo,
  * {@code SrcAtop} diagonal shimmer, sleek rounded gold progress bar with
@@ -246,34 +247,49 @@ public class LegalSyncSplashScreen extends javax.swing.JFrame {
                 ? detail.trim()
                 : "No se pudo establecer comunicación con el servidor de MongoDB Atlas.";
 
-        Object[] options = {"Reintentar", "Salir"};
-        int choice = JOptionPane.showOptionDialog(
-                this,
-                "No se pudo conectar con MongoDB Atlas.\n"
-                + "LegalSync requiere conexión activa a la base de datos en la nube para iniciar.\n\n"
-                + "Detalle: " + reason,
-                "Error de conexión con MongoDB Atlas",
-                JOptionPane.DEFAULT_OPTION,
-                JOptionPane.ERROR_MESSAGE,
-                null,
-                options,
-                options[0]
-        );
+        Object[] options = {"Configurar MongoDB...", "Reintentar", "Salir"};
+        while (true) {
+            int choice = JOptionPane.showOptionDialog(
+                    this,
+                    "No se pudo conectar con MongoDB Atlas.\n"
+                    + "LegalSync requiere conexión activa a la base de datos en la nube para iniciar.\n\n"
+                    + "Detalle: " + reason,
+                    "Error de conexión con MongoDB Atlas",
+                    JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.ERROR_MESSAGE,
+                    null,
+                    options,
+                    options[0]
+            );
 
-        if (choice == 0) {
-            currentStage = STAGE_ATLAS;
-            currentStageLabel = "Conectando con MongoDB Atlas";
-            targetProgress = 0.30f;
-            displayedProgress = Math.min(displayedProgress, 0.30f);
-            if (animationTimer != null && !animationTimer.isRunning()) {
-                animationTimer.start();
+            if (choice == 0) {
+                if (DlgMongoConfig.showDialog(this)) {
+                    restartAtlasConnectionAttempt();
+                    return;
+                }
+                continue;
             }
-            launchAtlasConnectionWorker();
-        } else {
+            if (choice == 1) {
+                restartAtlasConnectionAttempt();
+                return;
+            }
+
             stopAnimationTimer();
             dispose();
             System.exit(0);
+            return;
         }
+    }
+
+    private void restartAtlasConnectionAttempt() {
+        currentStage = STAGE_ATLAS;
+        currentStageLabel = "Conectando con MongoDB Atlas";
+        targetProgress = 0.30f;
+        displayedProgress = Math.min(displayedProgress, 0.30f);
+        if (animationTimer != null && !animationTimer.isRunning()) {
+            animationTimer.start();
+        }
+        launchAtlasConnectionWorker();
     }
 
     private void onAnimationTick() {

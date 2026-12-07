@@ -343,26 +343,37 @@ public class FrmLogin extends javax.swing.JFrame {
                 ? detail.trim()
                 : "No se pudo establecer comunicación con MongoDB Atlas.";
 
-        Object[] options = {"Reintentar", "Salir"};
-        int choice = JOptionPane.showOptionDialog(
-                FrmLogin.this,
-                "No se pudo conectar con MongoDB Atlas.\n"
-                + "LegalSync requiere conexión activa a la base de datos en la nube para iniciar.\n\n"
-                + "Detalle: " + reason,
-                "Error de conexión con MongoDB Atlas",
-                JOptionPane.DEFAULT_OPTION,
-                JOptionPane.ERROR_MESSAGE,
-                null,
-                options,
-                options[0]
-        );
+        Object[] options = {"Configurar MongoDB...", "Reintentar", "Salir"};
+        while (true) {
+            int choice = JOptionPane.showOptionDialog(
+                    FrmLogin.this,
+                    "No se pudo conectar con MongoDB Atlas.\n"
+                    + "LegalSync requiere conexión activa a la base de datos en la nube para iniciar.\n\n"
+                    + "Detalle: " + reason,
+                    "Error de conexión con MongoDB Atlas",
+                    JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.ERROR_MESSAGE,
+                    null,
+                    options,
+                    options[0]
+            );
 
-        if (choice == 0) {
-            initializeSessionAsync();
-        } else {
+            if (choice == 0) {
+                if (DlgMongoConfig.showDialog(FrmLogin.this)) {
+                    initializeSessionAsync();
+                    return;
+                }
+                continue;
+            }
+            if (choice == 1) {
+                initializeSessionAsync();
+                return;
+            }
+
             stopLockoutTimer();
             dispose();
             System.exit(0);
+            return;
         }
     }
 
