@@ -1,0 +1,777 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<Form version="1.3" maxVersion="1.9" type="org.netbeans.modules.form.forminfo.JFrameFormInfo">
+  <Properties>
+    <Property name="defaultCloseOperation" type="int" value="0"/>
+    <Property name="title" type="java.lang.String" value="LegalSync &#x2014; Expedientes"/>
+    <Property name="minimumSize" type="java.awt.Dimension" editor="org.netbeans.beaninfo.editors.DimensionEditor">
+      <Dimension value="[1120, 680]"/>
+    </Property>
+  </Properties>
+  <SyntheticProperties>
+    <SyntheticProperty name="formSizePolicy" type="int" value="1"/>
+    <SyntheticProperty name="generateCenter" type="boolean" value="true"/>
+  </SyntheticProperties>
+  <AuxValues>
+    <AuxValue name="FormSettings_autoResourcing" type="java.lang.Integer" value="0"/>
+    <AuxValue name="FormSettings_autoSetComponentName" type="java.lang.Boolean" value="false"/>
+    <AuxValue name="FormSettings_generateFQN" type="java.lang.Boolean" value="true"/>
+    <AuxValue name="FormSettings_generateMnemonicsCode" type="java.lang.Boolean" value="false"/>
+    <AuxValue name="FormSettings_i18nAutoMode" type="java.lang.Boolean" value="false"/>
+    <AuxValue name="FormSettings_layoutCodeTarget" type="java.lang.Integer" value="1"/>
+    <AuxValue name="FormSettings_listenerGenerationStyle" type="java.lang.Integer" value="0"/>
+    <AuxValue name="FormSettings_variablesLocal" type="java.lang.Boolean" value="false"/>
+    <AuxValue name="FormSettings_variablesModifier" type="java.lang.Integer" value="2"/>
+  </AuxValues>
+
+  <Layout>
+    <DimensionLayout dim="0">
+      <Group type="103" groupAlignment="0" attributes="0">
+        <Component id="pnlHeader" alignment="0" max="32767" attributes="0"/>
+        <Group type="102" alignment="0" attributes="0">
+          <EmptySpace min="-2" pref="14" max="-2" attributes="0"/>
+          <Component id="tbdCases" max="32767" attributes="0"/>
+          <EmptySpace min="-2" pref="14" max="-2" attributes="0"/>
+        </Group>
+      </Group>
+    </DimensionLayout>
+    <DimensionLayout dim="1">
+      <Group type="103" groupAlignment="0" attributes="0">
+        <Group type="102" alignment="0" attributes="0">
+          <Component id="pnlHeader" min="-2" max="-2" attributes="0"/>
+          <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+          <Component id="tbdCases" max="32767" attributes="0"/>
+          <EmptySpace min="-2" pref="14" max="-2" attributes="0"/>
+        </Group>
+      </Group>
+    </DimensionLayout>
+  </Layout>
+  <SubComponents>
+    <Container class="javax.swing.JPanel" name="pnlHeader">
+      <Properties>
+        <Property name="background" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+          <Color blue="23" green="23" red="23" type="rgb"/>
+        </Property>
+      </Properties>
+
+      <Layout>
+        <DimensionLayout dim="0">
+          <Group type="103" groupAlignment="0" attributes="0">
+            <Group type="102" alignment="0" attributes="0">
+              <EmptySpace min="-2" pref="20" max="-2" attributes="0"/>
+              <Component id="lblHeaderTitle" min="-2" max="-2" attributes="0"/>
+              <EmptySpace pref="430" max="32767" attributes="0"/>
+              <Component id="lblConnectionBadge" min="-2" pref="130" max="-2" attributes="0"/>
+              <EmptySpace min="-2" pref="12" max="-2" attributes="0"/>
+              <Component id="btnBackToMenu" min="-2" max="-2" attributes="0"/>
+              <EmptySpace min="-2" pref="20" max="-2" attributes="0"/>
+            </Group>
+          </Group>
+        </DimensionLayout>
+        <DimensionLayout dim="1">
+          <Group type="103" groupAlignment="0" attributes="0">
+            <Group type="102" alignment="0" attributes="0">
+              <EmptySpace min="-2" pref="12" max="-2" attributes="0"/>
+              <Group type="103" groupAlignment="2" attributes="0">
+                <Component id="lblHeaderTitle" alignment="2" min="-2" max="-2" attributes="0"/>
+                <Component id="lblConnectionBadge" alignment="2" min="-2" max="-2" attributes="0"/>
+                <Component id="btnBackToMenu" alignment="2" min="-2" max="-2" attributes="0"/>
+              </Group>
+              <EmptySpace min="-2" pref="12" max="-2" attributes="0"/>
+            </Group>
+          </Group>
+        </DimensionLayout>
+      </Layout>
+      <SubComponents>
+        <Component class="javax.swing.JLabel" name="lblHeaderTitle">
+          <Properties>
+            <Property name="font" type="java.awt.Font" editor="org.netbeans.beaninfo.editors.FontEditor">
+              <Font name="SansSerif" size="18" style="1"/>
+            </Property>
+            <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+              <Color blue="ed" green="ed" red="ed" type="rgb"/>
+            </Property>
+            <Property name="text" type="java.lang.String" value="Expedientes Judiciales"/>
+          </Properties>
+        </Component>
+        <Component class="javax.swing.JLabel" name="lblConnectionBadge">
+          <Properties>
+            <Property name="font" type="java.awt.Font" editor="org.netbeans.beaninfo.editors.FontEditor">
+              <Font name="SansSerif" size="12" style="1"/>
+            </Property>
+            <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+              <Color blue="80" green="de" red="4a" type="rgb"/>
+            </Property>
+            <Property name="horizontalAlignment" type="int" value="4"/>
+            <Property name="text" type="java.lang.String" value="&#x25cf; Conectado"/>
+          </Properties>
+        </Component>
+        <Component class="javax.swing.JButton" name="btnBackToMenu">
+          <Properties>
+            <Property name="text" type="java.lang.String" value="Volver al Men&#xfa;"/>
+          </Properties>
+          <Events>
+            <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnBackToMenuActionPerformed"/>
+          </Events>
+        </Component>
+      </SubComponents>
+    </Container>
+    <Container class="javax.swing.JTabbedPane" name="tbdCases">
+
+      <Layout class="org.netbeans.modules.form.compat2.layouts.support.JTabbedPaneSupportLayout"/>
+      <SubComponents>
+        <Container class="javax.swing.JPanel" name="pnlRegisterTab">
+          <Properties>
+            <Property name="background" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+              <Color blue="1e" green="1c" red="1c" type="rgb"/>
+            </Property>
+          </Properties>
+          <Constraints>
+            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.support.JTabbedPaneSupportLayout" value="org.netbeans.modules.form.compat2.layouts.support.JTabbedPaneSupportLayout$JTabbedPaneConstraintsDescription">
+              <JTabbedPaneConstraints tabName="Gesti&#xf3;n de Expedientes">
+                <Property name="tabTitle" type="java.lang.String" value="Gesti&#xf3;n de Expedientes"/>
+              </JTabbedPaneConstraints>
+            </Constraint>
+          </Constraints>
+
+          <Layout>
+            <DimensionLayout dim="0">
+              <Group type="103" groupAlignment="0" attributes="0">
+                <Group type="102" alignment="0" attributes="0">
+                  <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                  <Group type="103" groupAlignment="0" attributes="0">
+                    <Component id="pnlCaseForm" alignment="0" max="32767" attributes="0"/>
+                    <Component id="scrAllCases" alignment="0" max="32767" attributes="0"/>
+                  </Group>
+                  <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                </Group>
+              </Group>
+            </DimensionLayout>
+            <DimensionLayout dim="1">
+              <Group type="103" groupAlignment="0" attributes="0">
+                <Group type="102" alignment="0" attributes="0">
+                  <EmptySpace min="-2" pref="8" max="-2" attributes="0"/>
+                  <Component id="pnlCaseForm" min="-2" max="-2" attributes="0"/>
+                  <EmptySpace min="-2" pref="8" max="-2" attributes="0"/>
+                  <Component id="scrAllCases" pref="210" max="32767" attributes="0"/>
+                  <EmptySpace min="-2" pref="8" max="-2" attributes="0"/>
+                </Group>
+              </Group>
+            </DimensionLayout>
+          </Layout>
+          <SubComponents>
+            <Container class="javax.swing.JPanel" name="pnlCaseForm">
+              <Properties>
+                <Property name="background" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+                  <Color blue="29" green="26" red="26" type="rgb"/>
+                </Property>
+                <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
+                  <Border info="org.netbeans.modules.form.compat2.border.TitledBorderInfo">
+                    <TitledBorder title="Datos del Expediente"/>
+                  </Border>
+                </Property>
+              </Properties>
+
+              <Layout>
+                <DimensionLayout dim="0">
+                  <Group type="103" groupAlignment="0" attributes="0">
+                    <Group type="102" alignment="0" attributes="0">
+                      <EmptySpace min="-2" pref="12" max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="0" attributes="0">
+                        <Group type="102" alignment="0" attributes="0">
+                          <Group type="103" groupAlignment="0" attributes="0">
+                            <Component id="lblCaseId" alignment="0" min="-2" pref="115" max="-2" attributes="0"/>
+                            <Component id="lblTitle" alignment="0" min="-2" pref="115" max="-2" attributes="0"/>
+                            <Component id="lblCategory" alignment="0" min="-2" pref="115" max="-2" attributes="0"/>
+                            <Component id="lblStatus" alignment="0" min="-2" pref="115" max="-2" attributes="0"/>
+                            <Component id="lblClient" alignment="0" min="-2" pref="115" max="-2" attributes="0"/>
+                            <Component id="lblDefIdNum" alignment="0" min="-2" pref="115" max="-2" attributes="0"/>
+                            <Component id="lblDefContact" alignment="0" min="-2" pref="115" max="-2" attributes="0"/>
+                          </Group>
+                          <EmptySpace min="-2" pref="8" max="-2" attributes="0"/>
+                          <Group type="103" groupAlignment="0" attributes="0">
+                            <Component id="txtCaseId" alignment="0" pref="320" max="32767" attributes="0"/>
+                            <Component id="txtTitle" alignment="0" pref="320" max="32767" attributes="0"/>
+                            <Component id="cmbCategory" alignment="0" pref="320" max="32767" attributes="0"/>
+                            <Component id="cmbStatus" alignment="0" pref="320" max="32767" attributes="0"/>
+                            <Component id="cmbClient" alignment="0" pref="320" max="32767" attributes="0"/>
+                            <Component id="txtDefIdNumber" alignment="0" pref="320" max="32767" attributes="0"/>
+                            <Component id="txtDefContact" alignment="0" pref="320" max="32767" attributes="0"/>
+                          </Group>
+                          <EmptySpace min="-2" pref="18" max="-2" attributes="0"/>
+                          <Group type="103" groupAlignment="0" attributes="0">
+                            <Component id="lblDocket" alignment="0" min="-2" pref="130" max="-2" attributes="0"/>
+                            <Component id="lblProcessClass" alignment="0" min="-2" pref="130" max="-2" attributes="0"/>
+                            <Component id="lblPriority" alignment="0" min="-2" pref="130" max="-2" attributes="0"/>
+                            <Component id="lblJudicialUnit" alignment="0" min="-2" pref="130" max="-2" attributes="0"/>
+                            <Component id="lblLawyer" alignment="0" min="-2" pref="130" max="-2" attributes="0"/>
+                            <Component id="lblDefName" alignment="0" min="-2" pref="130" max="-2" attributes="0"/>
+                            <Component id="lblOpeningDate" alignment="0" min="-2" pref="130" max="-2" attributes="0"/>
+                          </Group>
+                          <EmptySpace min="-2" pref="8" max="-2" attributes="0"/>
+                          <Group type="103" groupAlignment="0" attributes="0">
+                            <Component id="txtDocketNumber" alignment="0" pref="340" max="32767" attributes="0"/>
+                            <Component id="txtProcessClass" alignment="0" pref="340" max="32767" attributes="0"/>
+                            <Component id="cmbPriority" alignment="0" pref="340" max="32767" attributes="0"/>
+                            <Component id="txtJudicialUnit" alignment="0" pref="340" max="32767" attributes="0"/>
+                            <Component id="cmbLawyer" alignment="0" pref="340" max="32767" attributes="0"/>
+                            <Component id="txtDefName" alignment="0" pref="340" max="32767" attributes="0"/>
+                            <Group type="102" alignment="0" attributes="0">
+                              <Component id="txtOpeningDate" min="-2" pref="100" max="-2" attributes="0"/>
+                              <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                              <Component id="btnPickOpeningDate" min="-2" max="-2" attributes="0"/>
+                              <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                              <Component id="lblDefAddress" min="-2" max="-2" attributes="0"/>
+                              <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                              <Component id="txtDefAddress" pref="110" max="32767" attributes="0"/>
+                            </Group>
+                          </Group>
+                        </Group>
+                        <Group type="102" alignment="0" attributes="0">
+                          <Component id="btnRegisterCase" min="-2" max="-2" attributes="0"/>
+                          <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                          <Component id="btnUpdateStatus" min="-2" max="-2" attributes="0"/>
+                          <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                          <Component id="btnInspectFromList" min="-2" max="-2" attributes="0"/>
+                          <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                          <Component id="btnExportCasePdf" min="-2" max="-2" attributes="0"/>
+                          <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                          <Component id="btnClearCaseForm" min="-2" max="-2" attributes="0"/>
+                          <EmptySpace pref="60" max="32767" attributes="0"/>
+                        </Group>
+                      </Group>
+                      <EmptySpace min="-2" pref="12" max="-2" attributes="0"/>
+                    </Group>
+                  </Group>
+                </DimensionLayout>
+                <DimensionLayout dim="1">
+                  <Group type="103" groupAlignment="0" attributes="0">
+                    <Group type="102" alignment="0" attributes="0">
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="3" attributes="0">
+                        <Component id="lblCaseId" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="txtCaseId" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="lblDocket" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="txtDocketNumber" alignment="3" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="3" attributes="0">
+                        <Component id="lblTitle" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="txtTitle" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="lblProcessClass" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="txtProcessClass" alignment="3" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="3" attributes="0">
+                        <Component id="lblCategory" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="cmbCategory" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="lblPriority" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="cmbPriority" alignment="3" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="3" attributes="0">
+                        <Component id="lblStatus" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="cmbStatus" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="lblJudicialUnit" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="txtJudicialUnit" alignment="3" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="3" attributes="0">
+                        <Component id="lblClient" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="cmbClient" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="lblLawyer" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="cmbLawyer" alignment="3" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="3" attributes="0">
+                        <Component id="lblDefIdNum" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="txtDefIdNumber" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="lblDefName" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="txtDefName" alignment="3" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="3" attributes="0">
+                        <Component id="lblDefContact" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="txtDefContact" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="lblOpeningDate" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="txtOpeningDate" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="btnPickOpeningDate" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="lblDefAddress" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="txtDefAddress" alignment="3" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="3" attributes="0">
+                        <Component id="btnRegisterCase" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="btnUpdateStatus" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="btnInspectFromList" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="btnExportCasePdf" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="btnClearCaseForm" alignment="3" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                    </Group>
+                  </Group>
+                </DimensionLayout>
+              </Layout>
+              <SubComponents>
+                <Component class="javax.swing.JLabel" name="lblCaseId">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="ID del caso:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JTextField" name="txtCaseId">
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblDocket">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="C&#xf3;digo de juicio:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JTextField" name="txtDocketNumber">
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblTitle">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="T&#xed;tulo expediente:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JTextField" name="txtTitle">
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblProcessClass">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Clase de proceso:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JTextField" name="txtProcessClass">
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblCategory">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Categor&#xed;a legal:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JComboBox" name="cmbCategory">
+                  <AuxValues>
+                    <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;String&gt;"/>
+                  </AuxValues>
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblPriority">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Prioridad:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JComboBox" name="cmbPriority">
+                  <AuxValues>
+                    <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;String&gt;"/>
+                  </AuxValues>
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblStatus">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Estado procesal:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JComboBox" name="cmbStatus">
+                  <AuxValues>
+                    <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;String&gt;"/>
+                  </AuxValues>
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblJudicialUnit">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Unidad Judicial:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JTextField" name="txtJudicialUnit">
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblClient">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Cliente:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JComboBox" name="cmbClient">
+                  <AuxValues>
+                    <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;String&gt;"/>
+                  </AuxValues>
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblLawyer">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Abogado asignado:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JComboBox" name="cmbLawyer">
+                  <AuxValues>
+                    <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;String&gt;"/>
+                  </AuxValues>
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblDefIdNum">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="C&#xe9;dula demandado:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JTextField" name="txtDefIdNumber">
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblDefName">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Nombre demandado:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JTextField" name="txtDefName">
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblDefContact">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Contacto demand.:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JTextField" name="txtDefContact">
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblOpeningDate">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Apertura:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JTextField" name="txtOpeningDate">
+                </Component>
+                <Component class="javax.swing.JButton" name="btnPickOpeningDate">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Elegir"/>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnPickOpeningDateActionPerformed"/>
+                  </Events>
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblDefAddress">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Dir. demand.:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JTextField" name="txtDefAddress">
+                </Component>
+                <Component class="javax.swing.JButton" name="btnRegisterCase">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Crear Expediente"/>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnRegisterCaseActionPerformed"/>
+                  </Events>
+                </Component>
+                <Component class="javax.swing.JButton" name="btnUpdateStatus">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Actualizar Expediente"/>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnUpdateStatusActionPerformed"/>
+                  </Events>
+                </Component>
+                <Component class="javax.swing.JButton" name="btnInspectFromList">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Ver Ficha"/>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnInspectFromListActionPerformed"/>
+                  </Events>
+                </Component>
+                <Component class="javax.swing.JButton" name="btnExportCasePdf">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Exportar PDF"/>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnExportCasePdfActionPerformed"/>
+                  </Events>
+                </Component>
+                <Component class="javax.swing.JButton" name="btnClearCaseForm">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Limpiar"/>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnClearCaseFormActionPerformed"/>
+                  </Events>
+                </Component>
+              </SubComponents>
+            </Container>
+            <Container class="javax.swing.JScrollPane" name="scrAllCases">
+              <AuxValues>
+                <AuxValue name="autoScrollPane" type="java.lang.Boolean" value="true"/>
+              </AuxValues>
+
+              <Layout class="org.netbeans.modules.form.compat2.layouts.support.JScrollPaneSupportLayout"/>
+              <SubComponents>
+                <Component class="javax.swing.JTable" name="tblAllCases">
+                  <Events>
+                    <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="tblAllCasesMouseClicked"/>
+                  </Events>
+                </Component>
+              </SubComponents>
+            </Container>
+          </SubComponents>
+        </Container>
+        <Container class="javax.swing.JPanel" name="pnlSearchTab">
+          <Properties>
+            <Property name="background" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+              <Color blue="1e" green="1c" red="1c" type="rgb"/>
+            </Property>
+          </Properties>
+          <Constraints>
+            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.support.JTabbedPaneSupportLayout" value="org.netbeans.modules.form.compat2.layouts.support.JTabbedPaneSupportLayout$JTabbedPaneConstraintsDescription">
+              <JTabbedPaneConstraints tabName="Consulta y B&#xfa;squeda">
+                <Property name="tabTitle" type="java.lang.String" value="Consulta y B&#xfa;squeda"/>
+              </JTabbedPaneConstraints>
+            </Constraint>
+          </Constraints>
+
+          <Layout>
+            <DimensionLayout dim="0">
+              <Group type="103" groupAlignment="0" attributes="0">
+                <Group type="102" alignment="0" attributes="0">
+                  <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                  <Group type="103" groupAlignment="0" attributes="0">
+                    <Component id="pnlSearchBar" alignment="0" max="32767" attributes="0"/>
+                    <Group type="102" alignment="0" attributes="0">
+                      <Component id="scrSearchResults" pref="630" max="32767" attributes="0"/>
+                      <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                      <Component id="pnlDossierPanel" min="-2" pref="410" max="-2" attributes="0"/>
+                    </Group>
+                  </Group>
+                  <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                </Group>
+              </Group>
+            </DimensionLayout>
+            <DimensionLayout dim="1">
+              <Group type="103" groupAlignment="0" attributes="0">
+                <Group type="102" alignment="0" attributes="0">
+                  <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                  <Component id="pnlSearchBar" min="-2" max="-2" attributes="0"/>
+                  <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                  <Group type="103" groupAlignment="0" attributes="0">
+                    <Component id="scrSearchResults" alignment="0" pref="440" max="32767" attributes="0"/>
+                    <Component id="pnlDossierPanel" alignment="0" max="32767" attributes="0"/>
+                  </Group>
+                  <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                </Group>
+              </Group>
+            </DimensionLayout>
+          </Layout>
+          <SubComponents>
+            <Container class="javax.swing.JPanel" name="pnlSearchBar">
+              <Properties>
+                <Property name="background" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+                  <Color blue="29" green="26" red="26" type="rgb"/>
+                </Property>
+                <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
+                  <Border info="org.netbeans.modules.form.compat2.border.TitledBorderInfo">
+                    <TitledBorder title="Filtros de B&#xfa;squeda"/>
+                  </Border>
+                </Property>
+              </Properties>
+
+              <Layout>
+                <DimensionLayout dim="0">
+                  <Group type="103" groupAlignment="0" attributes="0">
+                    <Group type="102" alignment="0" attributes="0">
+                      <EmptySpace min="-2" pref="12" max="-2" attributes="0"/>
+                      <Component id="lblFilterId" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Component id="txtSearchCaseId" min="-2" pref="125" max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                      <Component id="lblFilterClient" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Component id="txtSearchClient" min="-2" pref="140" max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                      <Component id="lblFilterCat" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Component id="cmbSearchCategory" min="-2" pref="165" max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                      <Component id="lblFilterStatus" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Component id="cmbSearchStatus" min="-2" pref="150" max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                      <Component id="btnSearchCases" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="8" max="-2" attributes="0"/>
+                      <Component id="btnResetSearch" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace pref="12" max="32767" attributes="0"/>
+                    </Group>
+                  </Group>
+                </DimensionLayout>
+                <DimensionLayout dim="1">
+                  <Group type="103" groupAlignment="0" attributes="0">
+                    <Group type="102" alignment="0" attributes="0">
+                      <EmptySpace min="-2" pref="8" max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="3" attributes="0">
+                        <Component id="lblFilterId" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="txtSearchCaseId" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="lblFilterClient" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="txtSearchClient" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="lblFilterCat" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="cmbSearchCategory" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="lblFilterStatus" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="cmbSearchStatus" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="btnSearchCases" alignment="3" min="-2" max="-2" attributes="0"/>
+                        <Component id="btnResetSearch" alignment="3" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace min="-2" pref="8" max="-2" attributes="0"/>
+                    </Group>
+                  </Group>
+                </DimensionLayout>
+              </Layout>
+              <SubComponents>
+                <Component class="javax.swing.JLabel" name="lblFilterId">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Juicio:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JTextField" name="txtSearchCaseId">
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblFilterClient">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Cliente:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JTextField" name="txtSearchClient">
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblFilterCat">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Categor&#xed;a:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JComboBox" name="cmbSearchCategory">
+                  <AuxValues>
+                    <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;String&gt;"/>
+                  </AuxValues>
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblFilterStatus">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Estado:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JComboBox" name="cmbSearchStatus">
+                  <AuxValues>
+                    <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;String&gt;"/>
+                  </AuxValues>
+                </Component>
+                <Component class="javax.swing.JButton" name="btnSearchCases">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Buscar"/>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnSearchCasesActionPerformed"/>
+                  </Events>
+                </Component>
+                <Component class="javax.swing.JButton" name="btnResetSearch">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Todos"/>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnResetSearchActionPerformed"/>
+                  </Events>
+                </Component>
+              </SubComponents>
+            </Container>
+            <Container class="javax.swing.JScrollPane" name="scrSearchResults">
+              <AuxValues>
+                <AuxValue name="autoScrollPane" type="java.lang.Boolean" value="true"/>
+              </AuxValues>
+
+              <Layout class="org.netbeans.modules.form.compat2.layouts.support.JScrollPaneSupportLayout"/>
+              <SubComponents>
+                <Component class="javax.swing.JTable" name="tblSearchResults">
+                  <Events>
+                    <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="tblSearchResultsMouseClicked"/>
+                  </Events>
+                </Component>
+              </SubComponents>
+            </Container>
+            <Container class="javax.swing.JPanel" name="pnlDossierPanel">
+              <Properties>
+                <Property name="background" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+                  <Color blue="29" green="26" red="26" type="rgb"/>
+                </Property>
+                <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
+                  <Border info="org.netbeans.modules.form.compat2.border.LineBorderInfo">
+                    <LineBorder>
+                      <Color PropertyName="color" blue="3d" green="38" red="38" type="rgb"/>
+                    </LineBorder>
+                  </Border>
+                </Property>
+              </Properties>
+
+              <Layout>
+                <DimensionLayout dim="0">
+                  <Group type="103" groupAlignment="0" attributes="0">
+                    <Group type="102" alignment="0" attributes="0">
+                      <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                      <Component id="lblDossierTitle" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace pref="40" max="32767" attributes="0"/>
+                      <Component id="btnExportDossierPdf" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Component id="btnCloseDossier" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
+                    </Group>
+                    <Component id="scrDossierDetail" alignment="0" pref="408" max="32767" attributes="0"/>
+                  </Group>
+                </DimensionLayout>
+                <DimensionLayout dim="1">
+                  <Group type="103" groupAlignment="0" attributes="0">
+                    <Group type="102" alignment="0" attributes="0">
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="2" attributes="0">
+                        <Component id="lblDossierTitle" alignment="2" min="-2" max="-2" attributes="0"/>
+                        <Component id="btnExportDossierPdf" alignment="2" min="-2" max="-2" attributes="0"/>
+                        <Component id="btnCloseDossier" alignment="2" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
+                      <Component id="scrDossierDetail" pref="402" max="32767" attributes="0"/>
+                    </Group>
+                  </Group>
+                </DimensionLayout>
+              </Layout>
+              <SubComponents>
+                <Component class="javax.swing.JLabel" name="lblDossierTitle">
+                  <Properties>
+                    <Property name="font" type="java.awt.Font" editor="org.netbeans.beaninfo.editors.FontEditor">
+                      <Font name="SansSerif" size="13" style="1"/>
+                    </Property>
+                    <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+                      <Color blue="6e" green="bc" red="d6" type="rgb"/>
+                    </Property>
+                    <Property name="text" type="java.lang.String" value="Ficha Integral"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JButton" name="btnExportDossierPdf">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Exportar PDF"/>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnExportDossierPdfActionPerformed"/>
+                  </Events>
+                </Component>
+                <Component class="javax.swing.JButton" name="btnCloseDossier">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Cerrar ficha"/>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnCloseDossierActionPerformed"/>
+                  </Events>
+                </Component>
+                <Container class="javax.swing.JScrollPane" name="scrDossierDetail">
+                  <AuxValues>
+                    <AuxValue name="autoScrollPane" type="java.lang.Boolean" value="true"/>
+                  </AuxValues>
+
+                  <Layout class="org.netbeans.modules.form.compat2.layouts.support.JScrollPaneSupportLayout"/>
+                  <SubComponents>
+                    <Component class="javax.swing.JTextArea" name="txtDossierDetail">
+                      <Properties>
+                        <Property name="editable" type="boolean" value="false"/>
+                        <Property name="columns" type="int" value="30"/>
+                        <Property name="font" type="java.awt.Font" editor="org.netbeans.beaninfo.editors.FontEditor">
+                          <Font name="Monospaced" size="12" style="0"/>
+                        </Property>
+                        <Property name="lineWrap" type="boolean" value="true"/>
+                        <Property name="rows" type="int" value="16"/>
+                        <Property name="wrapStyleWord" type="boolean" value="true"/>
+                      </Properties>
+                    </Component>
+                  </SubComponents>
+                </Container>
+              </SubComponents>
+            </Container>
+          </SubComponents>
+        </Container>
+      </SubComponents>
+    </Container>
+  </SubComponents>
+</Form>
