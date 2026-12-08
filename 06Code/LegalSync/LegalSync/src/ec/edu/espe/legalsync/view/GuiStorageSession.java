@@ -100,8 +100,10 @@ public class GuiStorageSession implements AutoCloseable {
         if (!MongoConnectionManager.isConfigured(safeBase)) {
             throw new PersistenceException(
                     "ERR-MONGO-CONFIG",
-                    "No se encontró una configuración válida de MongoDB Atlas. "
-                    + "Verifique config/mongo.properties o la variable de entorno LEGALSYNC_MONGO_URI."
+                    "No se encontró una configuración válida de MongoDB Atlas.\n"
+                    + "Configure la variable de entorno LEGALSYNC_MONGO_URI, el archivo de usuario "
+                    + "~/.legalsync/mongo.properties o el archivo local config/mongo.properties,\n"
+                    + "o use el botón \"Configurar MongoDB...\" en esta ventana."
             );
         }
 
