@@ -193,4 +193,35 @@ public class PdfReportExporterTest {
         assertTrue(audits.stream().anyMatch(a ->
                 a.getAction() != null && a.getAction().contains("EXPORT_CASE_BILLING_PDF")));
     }
+
+    @Test
+    public void testExportCaseDossierPdfIncludesAllAssignedLawyers() throws Exception {
+        LegalSyncService service = new LegalSyncService(tempDir);
+        service.authenticate("director@legalsync.ec", "admin123");
+
+        Client client = service.registerClient("1715489632", "María José Peña",
+                "0991234567", "mpena@correo.ec", "Av. 6 de Diciembre, Quito");
+        Defendant def = service.getClientService().createValidatedDefendant(
+                203, "1708899441", "Jorge Luis Ibáñez", "0994455667", "Carcelén, Quito");
+        List<Lawyer> lawyers = service.getAuthenticationService().getLawyers();
+        assertTrue(lawyers.size() >= 2);
+        Lawyer first = lawyers.get(0);
+        Lawyer second = lawyers.get(1);
+
+        CaseFile created = service.getCaseService().registerCaseFile(
+                203, "17203-2026-01020", "Juicio con Varios Abogados",
+                "Procedimiento Ordinario", LegalCategory.CIVIL, Priority.HIGH,
+                "Unidad Judicial Civil Quito", CaseStatus.ACTIVE,
+                LocalDate.of(2026, 11, 10), client, def, List.of(first, second));
+
+        Path pdfOut = tempDir.resolve("reports").resolve("LegalSync_Expediente_Multi.pdf");
+        Path generated = service.getReportService().exportCaseDossierPdf(created, pdfOut);
+
+        assertTrue(Files.exists(generated));
+        String content = Files.readString(generated, StandardCharsets.ISO_8859_1);
+        assertTrue(content.startsWith("%PDF-1.4"));
+        assertTrue(content.contains(first.getEmail()));
+        assertTrue(content.contains(second.getEmail()));
+        assertTrue(content.trim().endsWith("%%EOF"));
+    }
 }

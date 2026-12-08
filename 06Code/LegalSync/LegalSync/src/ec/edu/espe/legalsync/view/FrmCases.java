@@ -16,6 +16,13 @@ import ec.edu.espe.legalsync.model.Priority;
 import ec.edu.espe.legalsync.model.User;
 import ec.edu.espe.legalsync.service.LegalSyncService;
 import ec.edu.espe.legalsync.utils.ConsoleInputValidator;
+import java.awt.BorderLayout;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.nio.file.Path;
@@ -23,6 +30,16 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.StringJoiner;
+import javax.swing.BorderFactory;
+import javax.swing.GroupLayout;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -43,6 +60,10 @@ public class FrmCases extends javax.swing.JFrame {
     private DefaultTableModel searchResultsModel;
     private List<Client> indexedClients = new ArrayList<>();
     private List<Lawyer> indexedLawyers = new ArrayList<>();
+    private List<Lawyer> selectedLawyers = new ArrayList<>();
+    private JTextField txtSelectedLawyers;
+    private JButton btnSelectLawyers;
+    private JPanel pnlLawyerSelector;
     private CaseFile currentDossierCase = null;
     private boolean canWrite = false;
     private boolean canExport = false;
@@ -62,11 +83,13 @@ public class FrmCases extends javax.swing.JFrame {
     }
 
     private void configureForm(int initialTab) {
+        setupMultiLawyerSelector();
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
 
         SwingTheme.stylePrimaryButton(btnRegisterCase);
         SwingTheme.stylePrimaryButton(btnExportDossierPdf);
+        SwingTheme.styleSecondaryButton(btnSelectLawyers);
         SwingTheme.styleSecondaryButton(btnSearchCases);
         SwingTheme.styleSecondaryButton(btnBackToMenu);
         SwingTheme.styleSecondaryButton(btnUpdateStatus);
@@ -111,13 +134,13 @@ public class FrmCases extends javax.swing.JFrame {
 
         allCasesModel = SwingTheme.createNonEditableTableModel(
                 "Apertura", "Juicio", "Título", "Cliente", "Demandado",
-                "Categoría", "Estado", "Prioridad", "Clase", "Unidad Judicial", "Abogado", "ID"
+                "Categoría", "Estado", "Prioridad", "Clase", "Unidad Judicial", "Abogados", "ID"
         );
         tblAllCases.setModel(allCasesModel);
         SwingTheme.styleTable(tblAllCases);
         SwingTheme.configureColumnWidths(
                 tblAllCases,
-                new int[]{95, 135, 180, 155, 145, 105, 105, 85, 110, 145, 145, 0},
+                new int[]{95, 135, 180, 155, 145, 105, 105, 85, 110, 145, 190, 0},
                 0
         );
         SwingTheme.hideColumnInView(tblAllCases, 11);
@@ -154,6 +177,7 @@ public class FrmCases extends javax.swing.JFrame {
         this.canWrite = current != null && current.hasPermission(Permissible.PERMISSION_WRITE);
         this.canExport = current != null && current.hasPermission(Permissible.PERMISSION_EXPORT_REPORTS);
         btnRegisterCase.setEnabled(canWrite);
+        btnSelectLawyers.setEnabled(canWrite);
         btnUpdateStatus.setEnabled(false);
         btnInspectFromList.setEnabled(false);
         btnExportCasePdf.setEnabled(false);
@@ -228,16 +252,13 @@ public class FrmCases extends javax.swing.JFrame {
                 }
             }
         }
-        if (cf.getAssignedLawyer() != null) {
-            for (int i = 0; i < indexedLawyers.size(); i++) {
-                Lawyer l = indexedLawyers.get(i);
-                if (l.getUserId() == cf.getAssignedLawyer().getUserId()
-                        || (l.getEmail() != null && l.getEmail().equalsIgnoreCase(cf.getAssignedLawyer().getEmail()))) {
-                    cmbLawyer.setSelectedIndex(i);
-                    break;
-                }
-            }
+        List<Lawyer> resolvedLawyers = new ArrayList<>();
+        for (Lawyer assigned : cf.getAssignedLawyers()) {
+            Lawyer matched = findIndexedLawyer(assigned);
+            resolvedLawyers.add(matched != null ? matched : assigned);
         }
+        selectedLawyers = resolvedLawyers;
+        updateSelectedLawyersField();
 
         Defendant def = cf.getDefendant();
         if (def != null) {
@@ -265,6 +286,11 @@ public class FrmCases extends javax.swing.JFrame {
         txtDefName.setText("");
         txtDefContact.setText("");
         txtDefAddress.setText("");
+        selectedLawyers = new ArrayList<>();
+        if (!indexedLawyers.isEmpty()) {
+            selectedLawyers.add(indexedLawyers.get(0));
+        }
+        updateSelectedLawyersField();
         tblAllCases.clearSelection();
         syncCaseSelectionActions();
     }
@@ -281,6 +307,8 @@ public class FrmCases extends javax.swing.JFrame {
         for (Lawyer l : indexedLawyers) {
             cmbLawyer.addItem(l.getName() + " — " + l.getRole().getDisplayName() + " (" + l.getEmail() + ")");
         }
+        syncSelectedLawyersWithIndex();
+        updateSelectedLawyersField();
 
         allCasesModel.setRowCount(0);
         for (CaseFile cf : service.getCaseFiles()) {
@@ -295,12 +323,203 @@ public class FrmCases extends javax.swing.JFrame {
                 cf.getPriority() != null ? cf.getPriority().getDisplayName() : "N/A",
                 cf.getProcessClass(),
                 cf.getJudicialUnit(),
-                cf.getAssignedLawyer() != null ? cf.getAssignedLawyer().getName() : "N/A",
+                cf.getAssignedLawyersDisplay(),
                 cf.getCaseId()
             });
         }
         syncCaseSelectionActions();
         applyMultiCriteriaSearch();
+    }
+
+    private void setupMultiLawyerSelector() {
+        lblLawyer.setText("Abogados asignados:");
+        txtSelectedLawyers = new JTextField();
+        txtSelectedLawyers.setEditable(false);
+        txtSelectedLawyers.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        txtSelectedLawyers.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (canWrite) {
+                    openLawyerSelectionDialog();
+                }
+            }
+        });
+
+        btnSelectLawyers = new JButton("Seleccionar...");
+        btnSelectLawyers.setToolTipText("Elegir uno o varios abogados responsables del expediente");
+        btnSelectLawyers.addActionListener(e -> openLawyerSelectionDialog());
+
+        pnlLawyerSelector = new JPanel(new BorderLayout(6, 0)) {
+            @Override
+            public int getBaseline(int width, int height) {
+                return txtSelectedLawyers.getBaseline(width, height);
+            }
+        };
+        pnlLawyerSelector.setOpaque(false);
+        pnlLawyerSelector.add(txtSelectedLawyers, BorderLayout.CENTER);
+        pnlLawyerSelector.add(btnSelectLawyers, BorderLayout.EAST);
+
+        if (pnlCaseForm.getLayout() instanceof GroupLayout groupLayout) {
+            groupLayout.replace(cmbLawyer, pnlLawyerSelector);
+        }
+    }
+
+    private void openLawyerSelectionDialog() {
+        if (indexedLawyers.isEmpty()) {
+            SwingTheme.showValidationWarning(this,
+                    "No existen abogados activos registrados para asignar al expediente.");
+            return;
+        }
+
+        JDialog dialog = new JDialog(this, "Seleccionar Abogados Asignados", true);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+
+        JPanel root = new JPanel(new BorderLayout(10, 10));
+        root.setBackground(SwingTheme.BG_MAIN);
+        root.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
+
+        JLabel lblHint = new JLabel("Marque uno o varios abogados activos (el primero será el abogado titular):");
+        lblHint.setForeground(SwingTheme.TEXT_PRIMARY);
+        lblHint.setFont(SwingTheme.FONT_BOLD);
+        root.add(lblHint, BorderLayout.NORTH);
+
+        JPanel checkPanel = new JPanel(new GridLayout(0, 1, 4, 6));
+        checkPanel.setBackground(SwingTheme.BG_CARD);
+        checkPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        List<JCheckBox> checkBoxes = new ArrayList<>();
+        for (Lawyer lawyer : indexedLawyers) {
+            String label = lawyer.getName() + " — " + lawyer.getRole().getDisplayName()
+                    + " (" + lawyer.getEmail() + ")";
+            JCheckBox cb = new JCheckBox(label, isLawyerInSelection(lawyer, selectedLawyers));
+            cb.setOpaque(false);
+            cb.setForeground(SwingTheme.TEXT_PRIMARY);
+            cb.setFont(SwingTheme.FONT_BODY);
+            cb.setFocusPainted(false);
+            checkBoxes.add(cb);
+            checkPanel.add(cb);
+        }
+
+        JScrollPane scrollPane = new JScrollPane(checkPanel);
+        scrollPane.setBorder(BorderFactory.createLineBorder(SwingTheme.BORDER_SUBTLE, 1));
+        scrollPane.getViewport().setBackground(SwingTheme.BG_CARD);
+        scrollPane.setPreferredSize(new Dimension(460, Math.min(260, Math.max(120, indexedLawyers.size() * 34))));
+        root.add(scrollPane, BorderLayout.CENTER);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        JButton btnCancel = new JButton("Cancelar");
+        JButton btnAccept = new JButton("Aceptar");
+        actions.add(btnCancel);
+        actions.add(btnAccept);
+        root.add(actions, BorderLayout.SOUTH);
+
+        dialog.setContentPane(root);
+        SwingTheme.applyWindowIcon(dialog);
+        SwingTheme.styleSecondaryButton(btnCancel);
+        SwingTheme.stylePrimaryButton(btnAccept);
+
+        btnCancel.addActionListener(e -> dialog.dispose());
+        btnAccept.addActionListener(e -> {
+            List<Lawyer> chosen = new ArrayList<>();
+            for (int i = 0; i < checkBoxes.size(); i++) {
+                if (checkBoxes.get(i).isSelected()) {
+                    chosen.add(indexedLawyers.get(i));
+                }
+            }
+            if (chosen.isEmpty()) {
+                SwingTheme.showValidationWarning(dialog,
+                        "Debe seleccionar al menos un abogado asignado para el expediente.");
+                return;
+            }
+            selectedLawyers = chosen;
+            updateSelectedLawyersField();
+            dialog.dispose();
+        });
+
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    private void syncSelectedLawyersWithIndex() {
+        List<Lawyer> refreshed = new ArrayList<>();
+        for (Lawyer current : selectedLawyers) {
+            Lawyer matched = findIndexedLawyer(current);
+            if (matched != null && !isLawyerInSelection(matched, refreshed)) {
+                refreshed.add(matched);
+            }
+        }
+        if (refreshed.isEmpty() && !indexedLawyers.isEmpty()) {
+            refreshed.add(indexedLawyers.get(0));
+        }
+        selectedLawyers = refreshed;
+    }
+
+    private Lawyer findIndexedLawyer(Lawyer target) {
+        if (target == null) {
+            return null;
+        }
+        for (Lawyer candidate : indexedLawyers) {
+            if (isSameLawyerIdentity(candidate, target)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isLawyerInSelection(Lawyer target, List<Lawyer> list) {
+        for (Lawyer item : list) {
+            if (isSameLawyerIdentity(item, target)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isSameLawyerIdentity(Lawyer first, Lawyer second) {
+        if (first == second) {
+            return true;
+        }
+        if (first == null || second == null) {
+            return false;
+        }
+        if (first.getUserId() > 0 && second.getUserId() > 0 && first.getUserId() == second.getUserId()) {
+            return true;
+        }
+        return first.getEmail() != null && second.getEmail() != null
+                && !first.getEmail().trim().isEmpty()
+                && first.getEmail().trim().equalsIgnoreCase(second.getEmail().trim());
+    }
+
+    private void updateSelectedLawyersField() {
+        if (txtSelectedLawyers == null) {
+            return;
+        }
+        if (selectedLawyers.isEmpty()) {
+            txtSelectedLawyers.setText("Sin abogados seleccionados");
+            txtSelectedLawyers.setToolTipText("Haga clic en Seleccionar... para asignar uno o varios abogados");
+            return;
+        }
+        StringJoiner names = new StringJoiner(", ");
+        StringBuilder tooltip = new StringBuilder("<html>Abogados asignados:<br>");
+        for (int i = 0; i < selectedLawyers.size(); i++) {
+            Lawyer l = selectedLawyers.get(i);
+            names.add(l.getName());
+            tooltip.append(i == 0 ? "• [Titular] " : "• ")
+                    .append(l.getName())
+                    .append(" (").append(l.getEmail()).append(")<br>");
+        }
+        tooltip.append("</html>");
+        txtSelectedLawyers.setText(names.toString());
+        txtSelectedLawyers.setToolTipText(tooltip.toString());
+
+        Lawyer primary = selectedLawyers.get(0);
+        for (int i = 0; i < indexedLawyers.size(); i++) {
+            if (isSameLawyerIdentity(indexedLawyers.get(i), primary)) {
+                cmbLawyer.setSelectedIndex(i);
+                break;
+            }
+        }
     }
 
     private void applyMultiCriteriaSearch() {
@@ -434,9 +653,18 @@ public class FrmCases extends javax.swing.JFrame {
             sb.append("Contacto  : ").append(def.getContactInfo()).append("\n\n");
         }
 
-        Lawyer law = cf.getAssignedLawyer();
-        if (law != null) {
-            sb.append("Abogado   : ").append(law.getName()).append(" (").append(law.getEmail()).append(")\n\n");
+        List<Lawyer> lawyers = cf.getAssignedLawyers();
+        sb.append("--- ABOGADOS ASIGNADOS (").append(lawyers.size()).append(") ---\n");
+        if (lawyers.isEmpty()) {
+            sb.append(" • Sin abogados asignados\n\n");
+        } else {
+            for (int i = 0; i < lawyers.size(); i++) {
+                Lawyer law = lawyers.get(i);
+                sb.append(i == 0 ? " • [Titular] " : " • ")
+                        .append(law.getName())
+                        .append(" (").append(law.getEmail()).append(")\n");
+            }
+            sb.append("\n");
         }
 
         sb.append("--- ESTADO FINANCIERO Y DEUDA ---\n");
@@ -1041,9 +1269,8 @@ public class FrmCases extends javax.swing.JFrame {
         }
 
         int clientIdx = cmbClient.getSelectedIndex();
-        int lawyerIdx = cmbLawyer.getSelectedIndex();
-        if (clientIdx < 0 || clientIdx >= indexedClients.size() || lawyerIdx < 0 || lawyerIdx >= indexedLawyers.size()) {
-            SwingTheme.showValidationWarning(this, "Seleccione un cliente y un abogado asignado válidos.");
+        if (clientIdx < 0 || clientIdx >= indexedClients.size() || selectedLawyers.isEmpty()) {
+            SwingTheme.showValidationWarning(this, "Seleccione un cliente y al menos un abogado asignado válidos.");
             return;
         }
 
@@ -1073,7 +1300,7 @@ public class FrmCases extends javax.swing.JFrame {
                     openDate,
                     indexedClients.get(clientIdx),
                     def,
-                    indexedLawyers.get(lawyerIdx)
+                    new ArrayList<>(selectedLawyers)
             );
             refreshAllData();
             resetRegistrationDefaults();
@@ -1092,9 +1319,8 @@ public class FrmCases extends javax.swing.JFrame {
             return;
         }
         int clientIdx = cmbClient.getSelectedIndex();
-        int lawyerIdx = cmbLawyer.getSelectedIndex();
-        if (clientIdx < 0 || clientIdx >= indexedClients.size() || lawyerIdx < 0 || lawyerIdx >= indexedLawyers.size()) {
-            SwingTheme.showValidationWarning(this, "Seleccione un cliente y un abogado asignado válidos.");
+        if (clientIdx < 0 || clientIdx >= indexedClients.size() || selectedLawyers.isEmpty()) {
+            SwingTheme.showValidationWarning(this, "Seleccione un cliente y al menos un abogado asignado válidos.");
             return;
         }
         int modelRow = tblAllCases.convertRowIndexToModel(viewRow);
@@ -1117,7 +1343,7 @@ public class FrmCases extends javax.swing.JFrame {
                     txtJudicialUnit.getText().trim(),
                     openDate,
                     indexedClients.get(clientIdx),
-                    indexedLawyers.get(lawyerIdx),
+                    new ArrayList<>(selectedLawyers),
                     txtDefIdNumber.getText().trim(),
                     txtDefName.getText().trim(),
                     txtDefContact.getText().trim(),

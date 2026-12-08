@@ -566,9 +566,17 @@ public class LegalSyncSystem {
         System.out.println(" Unidad Judicial : " + cf.getJudicialUnit()
                 + " | Estado: " + cf.getStatus().getDisplayName()
                 + " | Apertura: " + cf.getOpeningDate());
-        if (cf.getAssignedLawyer() != null) {
-            System.out.println(" Abogado         : " + cf.getAssignedLawyer().getName()
-                    + " (" + cf.getAssignedLawyer().getEmail() + ")");
+        List<Lawyer> assignedLawyers = cf.getAssignedLawyers();
+        if (!assignedLawyers.isEmpty()) {
+            StringBuilder lawyersText = new StringBuilder();
+            for (int i = 0; i < assignedLawyers.size(); i++) {
+                Lawyer law = assignedLawyers.get(i);
+                if (i > 0) {
+                    lawyersText.append(", ");
+                }
+                lawyersText.append(law.getName()).append(" (").append(law.getEmail()).append(")");
+            }
+            System.out.println(" Abogados        : " + lawyersText);
         }
         if (cf.getClient() != null) {
             System.out.println(" CLIENTE         : " + cf.getClient().getDetails());

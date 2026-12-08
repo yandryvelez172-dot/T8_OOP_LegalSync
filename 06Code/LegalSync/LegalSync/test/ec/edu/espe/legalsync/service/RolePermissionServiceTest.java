@@ -3,6 +3,7 @@ package ec.edu.espe.legalsync.service;
 import ec.edu.espe.legalsync.exception.AuthenticationException;
 import ec.edu.espe.legalsync.exception.LegalSyncException;
 import ec.edu.espe.legalsync.exception.UnauthorizedActionException;
+import ec.edu.espe.legalsync.exception.ValidationException;
 import ec.edu.espe.legalsync.model.CaseFile;
 import ec.edu.espe.legalsync.model.CaseStatus;
 import ec.edu.espe.legalsync.model.Client;
@@ -17,7 +18,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.After;
 import org.junit.Before;
@@ -190,6 +194,82 @@ public class RolePermissionServiceTest {
             fail("SECRETARY should be blocked from updating cases.");
         } catch (UnauthorizedActionException expected) {
             assertEquals("ERR-ROLE-READONLY", expected.getErrorCode());
+        }
+    }
+
+    @Test
+    public void testRegisterAndUpdateCaseWithMultipleLawyersAndValidation() throws LegalSyncException {
+        appService.authenticate("director@legalsync.ec", "admin123");
+        Client client = appService.registerClient("1711122233", "Cliente Multiabogado",
+                "0990001111", "multi@correo.ec", "Quito Norte");
+        List<Lawyer> availableLawyers = appService.getAuthenticationService().getLawyers();
+        assertTrue(availableLawyers.size() >= 3);
+
+        Lawyer director = availableLawyers.get(0);
+        Lawyer partner = availableLawyers.get(1);
+        Lawyer associate = availableLawyers.get(2);
+        Defendant def = appService.getClientService().createValidatedDefendant(
+                401, "1733344455", "Demandado Multi", "0991112222", "Centro");
+
+        CaseFile created = appService.getCaseService().registerCaseFile(
+                401, "17203-2026-00401", "Caso Equipo Legal", "Ordinario",
+                LegalCategory.CIVIL, Priority.HIGH, "Unidad Civil Quito",
+                CaseStatus.ACTIVE, LocalDate.of(2026, 11, 1),
+                client, def, Arrays.asList(director, partner, director));
+
+        assertEquals(2, created.getAssignedLawyers().size());
+        assertEquals(director.getEmail(), created.getAssignedLawyer().getEmail());
+
+        LegalSyncService reloadedService = new LegalSyncService(tempDir);
+        CaseFile reloaded = reloadedService.findCaseById(401);
+        assertNotNull(reloaded);
+        assertEquals(2, reloaded.getAssignedLawyers().size());
+        assertTrue(reloaded.getAssignedLawyersDisplay().contains(partner.getName()));
+
+        CaseFile updated = appService.updateCase(
+                401,
+                "17203-2026-00401",
+                "Caso Equipo Legal Actualizado",
+                "Sumario",
+                LegalCategory.FAMILY,
+                Priority.HIGH,
+                CaseStatus.ACTIVE,
+                "Unidad Familia Quito",
+                LocalDate.of(2026, 11, 2),
+                client,
+                Arrays.asList(partner, associate, associate),
+                "1733344455",
+                "Demandado Multi",
+                "0991112222",
+                "Centro"
+        );
+        assertEquals(2, updated.getAssignedLawyers().size());
+        assertEquals(partner.getEmail(), updated.getAssignedLawyer().getEmail());
+        assertEquals(partner.getName() + ", " + associate.getName(), updated.getAssignedLawyersDisplay());
+
+        try {
+            appService.getCaseService().registerCaseFile(
+                    402, "17203-2026-00402", "Sin Abogados", "Ordinario",
+                    LegalCategory.CIVIL, Priority.LOW, "Unidad Civil",
+                    CaseStatus.ACTIVE, LocalDate.of(2026, 11, 3),
+                    client, def, Collections.emptyList());
+            fail("Expected ValidationException when assignedLawyers is empty.");
+        } catch (ValidationException expected) {
+            assertEquals("ERR-CASE-LAWYER", expected.getErrorCode());
+        }
+
+        Lawyer inactiveLawyer = new Lawyer(99, "Abg. Inactivo", "inactivo@legalsync.ec",
+                "admin123", Role.JUNIOR_LAWYER, false, "Abogado Junior", "MAT-99");
+        try {
+            appService.getCaseService().updateCase(
+                    401, "17203-2026-00401", "Caso Equipo Legal", "Sumario",
+                    LegalCategory.FAMILY, Priority.HIGH, CaseStatus.ACTIVE,
+                    "Unidad Familia Quito", LocalDate.of(2026, 11, 2),
+                    client, Arrays.asList(partner, inactiveLawyer),
+                    "1733344455", "Demandado Multi", "0991112222", "Centro");
+            fail("Expected ValidationException when an assigned lawyer is inactive.");
+        } catch (ValidationException expected) {
+            assertEquals("ERR-CASE-LAWYER-INACTIVE", expected.getErrorCode());
         }
     }
 }

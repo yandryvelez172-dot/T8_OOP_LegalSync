@@ -95,4 +95,28 @@ public class SearchEngineTest {
         assertEquals(1, combined.size());
         assertEquals(103, combined.get(0).getCaseId());
     }
+
+    @Test
+    public void testSearchByLawyerMatchesPrimaryAndSecondaryAssignedLawyers() {
+        Lawyer partner = new Lawyer(2, "Dra. Verónica Núñez", "socia@legalsync.ec",
+                "admin123", Role.PARTNER, true, "Socia Principal", "MAT-17-2021-088");
+        Lawyer associate = new Lawyer(3, "Abg. Carlos Mendoza", "asociado@legalsync.ec",
+                "admin123", Role.ASSOCIATE_LAWYER, true, "Abogado Asociado", "MAT-17-2022-114");
+
+        sampleCases.get(0).addAssignedLawyer(partner);
+        sampleCases.get(2).addAssignedLawyer(associate);
+
+        List<CaseFile> partnerMatches = searchEngine.searchByLawyerName(sampleCases, "Verónica");
+        assertEquals(1, partnerMatches.size());
+        assertEquals(101, partnerMatches.get(0).getCaseId());
+
+        List<CaseFile> associateMatches = searchEngine.filterByLawyer(sampleCases, associate);
+        assertEquals(1, associateMatches.size());
+        assertEquals(103, associateMatches.get(0).getCaseId());
+
+        List<CaseFile> combined = searchEngine.searchMultiCriteria(
+                sampleCases, null, "María", LegalCategory.FAMILY, CaseStatus.ACTIVE, "socia@legalsync.ec");
+        assertEquals(1, combined.size());
+        assertEquals(101, combined.get(0).getCaseId());
+    }
 }

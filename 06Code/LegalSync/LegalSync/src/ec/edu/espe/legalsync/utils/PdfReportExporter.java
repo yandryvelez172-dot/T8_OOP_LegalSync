@@ -723,6 +723,9 @@ public final class PdfReportExporter {
                     || lower.contains("total") || lower.contains("pagado") || lower.contains("facturado")) {
                 minW = 58.0f;
                 flexW = 2.5f;
+            } else if (lower.contains("abogado")) {
+                minW = 72.0f;
+                flexW = Math.max(10.0f, Math.min(32.0f, maxDataLen));
             } else {
                 minW = 48.0f;
                 flexW = Math.max(6.0f, Math.min(28.0f, maxDataLen));

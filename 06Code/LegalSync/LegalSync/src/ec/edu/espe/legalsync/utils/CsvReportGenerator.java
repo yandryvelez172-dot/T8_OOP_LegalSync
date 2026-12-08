@@ -35,7 +35,7 @@ public class CsvReportGenerator implements ReportExporter {
     private static final char UTF8_BOM = '\uFEFF';
 
     private static final String CASES_HEADER =
-            "ID Caso,Código de Juicio,Título,Clase de Proceso,Categoría Legal,Prioridad,Unidad Judicial,Estado,Fecha de Apertura,Cliente,Demandado,Abogado Asignado";
+            "ID Caso,Código de Juicio,Título,Clase de Proceso,Categoría Legal,Prioridad,Unidad Judicial,Estado,Fecha de Apertura,Cliente,Demandado,Abogados Asignados";
 
     private static final String BILLING_HEADER =
             "ID Caso,Código de Juicio,Cliente,Cédula/RUC Cliente,ID Gasto,Fecha Gasto,Descripción del Gasto,Monto (USD),Estado del Gasto,Total Facturado (USD),Total Pagado (USD),Deuda Pendiente (USD),Estado de Cuenta";
@@ -77,7 +77,7 @@ public class CsvReportGenerator implements ReportExporter {
                 String openingDate = (caseFile.getOpeningDate() != null) ? caseFile.getOpeningDate().toString() : "";
                 String clientName = (caseFile.getClient() != null) ? caseFile.getClient().getName() : "N/A";
                 String defendantName = (caseFile.getDefendant() != null) ? caseFile.getDefendant().getName() : "N/A";
-                String lawyerName = (caseFile.getAssignedLawyer() != null) ? caseFile.getAssignedLawyer().getName() : "N/A";
+                String lawyerNames = caseFile.getAssignedLawyersDisplay();
 
                 writer.write(joinCsvRow(
                         String.valueOf(caseFile.getCaseId()),
@@ -91,7 +91,7 @@ public class CsvReportGenerator implements ReportExporter {
                         openingDate,
                         clientName,
                         defendantName,
-                        lawyerName
+                        lawyerNames
                 ));
                 writer.newLine();
             }
@@ -295,12 +295,12 @@ public class CsvReportGenerator implements ReportExporter {
 
                 Client client = new Client(caseId, "N/A", cols[9].trim(), "", "", "");
                 Defendant defendant = new Defendant(caseId, "N/A", cols[10].trim(), "", "");
-                Lawyer lawyer = new Lawyer(1, cols[11].trim(), "", "Abogado Asociado", "");
+                List<Lawyer> lawyers = parseLawyersFromCsvCell(cols[11].trim());
 
                 importedCases.add(new CaseFile(
                         caseId, docketNumber, title, processClass,
                         category, priority, judicialUnit, status,
-                        openingDate, client, defendant, lawyer
+                        openingDate, client, defendant, lawyers
                 ));
             } catch (NumberFormatException | DateTimeParseException e) {
                 throw new PersistenceException("ERR-CSV-DATA",
@@ -438,6 +438,27 @@ public class CsvReportGenerator implements ReportExporter {
             }
         }
         return CaseStatus.ACTIVE;
+    }
+
+    private static List<Lawyer> parseLawyersFromCsvCell(String rawCell) {
+        List<Lawyer> lawyers = new ArrayList<>();
+        if (rawCell == null || rawCell.trim().isEmpty() || "N/A".equalsIgnoreCase(rawCell.trim())) {
+            String fallback = (rawCell != null) ? rawCell.trim() : "";
+            lawyers.add(new Lawyer(1, fallback, "", "Abogado Asociado", ""));
+            return lawyers;
+        }
+        String[] parts = rawCell.split(",");
+        int idx = 1;
+        for (String part : parts) {
+            String name = part.trim();
+            if (!name.isEmpty()) {
+                lawyers.add(new Lawyer(idx++, name, "", "Abogado Asociado", ""));
+            }
+        }
+        if (lawyers.isEmpty()) {
+            lawyers.add(new Lawyer(1, rawCell.trim(), "", "Abogado Asociado", ""));
+        }
+        return lawyers;
     }
 
     private void ensureReportsDirectory() throws PersistenceException {

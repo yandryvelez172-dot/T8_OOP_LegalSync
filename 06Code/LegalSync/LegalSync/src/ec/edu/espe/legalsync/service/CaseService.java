@@ -46,6 +46,11 @@ public class CaseService {
         this.authService = authService;
         this.auditService = auditService;
         this.caseFiles = new ArrayList<>(storage.loadCases());
+        for (CaseFile caseFile : this.caseFiles) {
+            if (caseFile != null) {
+                caseFile.getAssignedLawyers();
+            }
+        }
     }
 
     // --- FR-004: Case Registration, Coding & Legal Classification ---
@@ -53,6 +58,17 @@ public class CaseService {
     public CaseFile registerCaseFile(int caseId, String docketNumber, String title, String processClass,
             LegalCategory category, Priority priority, String judicialUnit, CaseStatus status,
             LocalDate openingDate, Client client, Defendant defendant, Lawyer assignedLawyer)
+            throws LegalSyncException {
+        List<Lawyer> lawyers = (assignedLawyer != null)
+                ? Collections.singletonList(assignedLawyer)
+                : Collections.emptyList();
+        return registerCaseFile(caseId, docketNumber, title, processClass, category, priority,
+                judicialUnit, status, openingDate, client, defendant, lawyers);
+    }
+
+    public CaseFile registerCaseFile(int caseId, String docketNumber, String title, String processClass,
+            LegalCategory category, Priority priority, String judicialUnit, CaseStatus status,
+            LocalDate openingDate, Client client, Defendant defendant, List<Lawyer> assignedLawyers)
             throws LegalSyncException {
         authService.requireWriteAccess();
 
@@ -70,10 +86,11 @@ public class CaseService {
                     "Ya existe un expediente con la codificación de juicio: " + safeDocket);
         }
 
+        List<Lawyer> validLawyers = validateAssignedLawyers(assignedLawyers);
         CaseFile caseFile = new CaseFile(
                 caseId, safeDocket, safeTitle, safeClass,
                 category, priority, safeUnit, status,
-                openingDate, client, defendant, assignedLawyer
+                openingDate, client, defendant, validLawyers
         );
         caseFile.validate();
 
@@ -144,6 +161,53 @@ public class CaseService {
             String defendantName,
             String defendantContactInfo,
             String defendantAddress) throws LegalSyncException {
+        List<Lawyer> lawyers = (assignedLawyer != null)
+                ? Collections.singletonList(assignedLawyer)
+                : Collections.emptyList();
+        return updateCase(caseId, docketNumber, title, processClass, category, priority,
+                status, judicialUnit, openingDate, client, lawyers,
+                defendantIdNumber, defendantName, defendantContactInfo, defendantAddress);
+    }
+
+    /**
+     * Performs a full validated update of an existing case file with one or more
+     * assigned lawyers, enforcing write RBAC, persisting, and logging in
+     * {@code audit_log}.
+     *
+     * @param caseId existing case identifier
+     * @param docketNumber updated official docket number
+     * @param title updated case title
+     * @param processClass updated process class
+     * @param category updated legal category
+     * @param priority updated case priority
+     * @param status updated procedural status
+     * @param judicialUnit updated judicial unit
+     * @param openingDate updated opening date
+     * @param client updated associated client
+     * @param assignedLawyers non-empty list of active assigned lawyers
+     * @param defendantIdNumber updated defendant ID/RUC
+     * @param defendantName updated defendant full name
+     * @param defendantContactInfo updated defendant contact info
+     * @param defendantAddress updated defendant address
+     * @return the updated {@link CaseFile}
+     * @throws LegalSyncException on RBAC, validation, lookup, or storage errors
+     */
+    public CaseFile updateCase(
+            int caseId,
+            String docketNumber,
+            String title,
+            String processClass,
+            LegalCategory category,
+            Priority priority,
+            CaseStatus status,
+            String judicialUnit,
+            LocalDate openingDate,
+            Client client,
+            List<Lawyer> assignedLawyers,
+            String defendantIdNumber,
+            String defendantName,
+            String defendantContactInfo,
+            String defendantAddress) throws LegalSyncException {
         authService.requireWriteAccess();
         CaseFile caseFile = requireCaseById(caseId);
 
@@ -172,9 +236,7 @@ public class CaseService {
         if (client == null) {
             throw new ValidationException("ERR-CASE-CLIENT", "El expediente debe tener un cliente asociado.");
         }
-        if (assignedLawyer == null) {
-            throw new ValidationException("ERR-CASE-LAWYER", "El expediente debe tener un abogado asignado.");
-        }
+        List<Lawyer> validLawyers = validateAssignedLawyers(assignedLawyers);
 
         String safeDefId = InputValidator.validateEcuadorianIdNumber(defendantIdNumber);
         String safeDefName = InputValidator.validateSafeText(defendantName, "Nombre del demandado", 120, true);
@@ -197,7 +259,7 @@ public class CaseService {
         caseFile.setJudicialUnit(safeUnit);
         caseFile.setOpeningDate(openingDate);
         caseFile.setClient(client);
-        caseFile.setAssignedLawyer(assignedLawyer);
+        caseFile.setAssignedLawyers(validLawyers);
         caseFile.setDefendant(updatedDefendant);
         caseFile.validate();
 
@@ -206,6 +268,47 @@ public class CaseService {
                 "UPDATE_CASE [" + category.name() + " | " + status.name() + " | " + priority.name() + "]",
                 caseFile.getDocketNumber());
         return caseFile;
+    }
+
+    private static List<Lawyer> validateAssignedLawyers(List<Lawyer> assignedLawyers)
+            throws ValidationException {
+        if (assignedLawyers == null || assignedLawyers.isEmpty()) {
+            throw new ValidationException("ERR-CASE-LAWYER",
+                    "El expediente debe tener al menos un abogado asignado.");
+        }
+        List<Lawyer> normalized = new ArrayList<>();
+        for (Object item : assignedLawyers) {
+            if (!(item instanceof Lawyer lawyer) || lawyer.getRole() == null || !lawyer.getRole().isLawyerRole()) {
+                throw new ValidationException("ERR-CASE-LAWYER",
+                        "Todos los responsables asignados deben ser abogados válidos.");
+            }
+            if (!lawyer.isActive()) {
+                String label = (lawyer.getName() != null && !lawyer.getName().trim().isEmpty())
+                        ? lawyer.getName().trim() : lawyer.getEmail();
+                throw new ValidationException("ERR-CASE-LAWYER-INACTIVE",
+                        "El abogado asignado '" + label + "' debe estar activo.");
+            }
+            boolean duplicate = false;
+            for (Lawyer existing : normalized) {
+                boolean sameId = existing.getUserId() > 0 && lawyer.getUserId() > 0
+                        && existing.getUserId() == lawyer.getUserId();
+                boolean sameEmail = existing.getEmail() != null && lawyer.getEmail() != null
+                        && !existing.getEmail().trim().isEmpty()
+                        && existing.getEmail().trim().equalsIgnoreCase(lawyer.getEmail().trim());
+                if (existing == lawyer || sameId || sameEmail) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                normalized.add(lawyer);
+            }
+        }
+        if (normalized.isEmpty()) {
+            throw new ValidationException("ERR-CASE-LAWYER",
+                    "El expediente debe tener al menos un abogado asignado.");
+        }
+        return normalized;
     }
 
     public void updateCaseDefendant(int caseId, String name, String contactInfo, String address)

@@ -1,7 +1,11 @@
 package ec.edu.espe.legalsync.model;
 
+import com.google.gson.Gson;
 import ec.edu.espe.legalsync.exception.ValidationException;
+import ec.edu.espe.legalsync.utils.JsonFileManager;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.Before;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -91,5 +95,96 @@ public class CaseFileTest {
 
         assertEquals(1, caseFile.getDocuments().size());
         assertEquals(1, caseFile.getEvidences().size());
+    }
+
+    @Test
+    public void testMultipleAssignedLawyersDeduplicatesAndSyncsPrimaryLawyer() {
+        Lawyer partner = new Lawyer(2, "Dra. Verónica Núñez", "socia@legalsync.ec",
+                "admin123", Role.PARTNER, true, "Socia Principal", "MAT-17-2021-088");
+        Lawyer associate = new Lawyer(3, "Abg. Carlos Mendoza", "asociado@legalsync.ec",
+                "admin123", Role.ASSOCIATE_LAWYER, true, "Abogado Asociado", "MAT-17-2022-114");
+        Lawyer duplicatePartnerById = new Lawyer(2, "Dra. Verónica Núñez", "otra@legalsync.ec",
+                "admin123", Role.PARTNER, true, "Socia Principal", "MAT-17-2021-088");
+        Lawyer duplicateAssociateByEmail = new Lawyer(0, "Abg. Carlos Mendoza", "ASOCIADO@legalsync.ec",
+                "admin123", Role.ASSOCIATE_LAWYER, true, "Abogado Asociado", "MAT-17-2022-114");
+
+        caseFile.setAssignedLawyers(Arrays.asList(
+                partner, associate, duplicatePartnerById, duplicateAssociateByEmail, null));
+
+        assertEquals(2, caseFile.getAssignedLawyers().size());
+        assertEquals(partner.getUserId(), caseFile.getAssignedLawyer().getUserId());
+        assertEquals("Dra. Verónica Núñez, Abg. Carlos Mendoza", caseFile.getAssignedLawyersDisplay());
+        assertTrue(caseFile.validateMandatoryFields());
+
+        Lawyer junior = new Lawyer(4, "Abg. Mateo Paredes", "junior@legalsync.ec",
+                "admin123", Role.JUNIOR_LAWYER, true, "Abogado Junior", "MAT-17-2024-205");
+        assertTrue(caseFile.addAssignedLawyer(junior));
+        assertFalse(caseFile.addAssignedLawyer(associate));
+        assertEquals(3, caseFile.getAssignedLawyers().size());
+
+        assertTrue(caseFile.removeAssignedLawyer(partner));
+        assertEquals(2, caseFile.getAssignedLawyers().size());
+        assertEquals(associate.getUserId(), caseFile.getAssignedLawyer().getUserId());
+
+        assertTrue(caseFile.removeAssignedLawyer(associate));
+        assertTrue(caseFile.removeAssignedLawyer(junior));
+        assertTrue(caseFile.getAssignedLawyers().isEmpty());
+        assertNull(caseFile.getAssignedLawyer());
+        assertEquals("N/A", caseFile.getAssignedLawyersDisplay());
+        assertFalse(caseFile.validateMandatoryFields());
+    }
+
+    @Test
+    public void testLegacyJsonWithOnlyAssignedLawyerDeserializesBackwardsCompatibly() {
+        String legacyJson = """
+                {
+                  "caseId": 777,
+                  "docketNumber": "17203-2025-00777",
+                  "title": "Caso legado con un solo abogado",
+                  "processClass": "Ordinario",
+                  "category": "CIVIL",
+                  "priority": "MEDIUM",
+                  "judicialUnit": "Unidad Judicial Civil Quito",
+                  "status": "ACTIVE",
+                  "openingDate": "2025-05-10",
+                  "client": {
+                    "clientId": 1,
+                    "idNumber": "1715489632",
+                    "name": "María José Peña",
+                    "phone": "0991234567",
+                    "email": "mpena@correo.ec",
+                    "address": "Quito"
+                  },
+                  "defendant": {
+                    "defendantId": 1,
+                    "idNumber": "1708899441",
+                    "name": "Jorge Luis Ibáñez",
+                    "contactInfo": "0994455667",
+                    "address": "Quito"
+                  },
+                  "assignedLawyer": {
+                    "userId": 2,
+                    "name": "Dra. Verónica Núñez",
+                    "email": "socia@legalsync.ec",
+                    "password": "",
+                    "role": "PARTNER",
+                    "active": true,
+                    "position": "Socia Principal",
+                    "licenseNumber": "MAT-17-2021-088"
+                  }
+                }
+                """;
+
+        Gson gson = JsonFileManager.createConfiguredGson();
+        CaseFile legacyCase = gson.fromJson(legacyJson, CaseFile.class);
+
+        assertNotNull(legacyCase);
+        assertNotNull(legacyCase.getAssignedLawyer());
+        List<Lawyer> lawyers = legacyCase.getAssignedLawyers();
+        assertEquals(1, lawyers.size());
+        assertEquals("Dra. Verónica Núñez", lawyers.get(0).getName());
+        assertEquals(legacyCase.getAssignedLawyer().getEmail(), lawyers.get(0).getEmail());
+        assertEquals("Dra. Verónica Núñez", legacyCase.getAssignedLawyersDisplay());
+        assertTrue(legacyCase.validateMandatoryFields());
     }
 }

@@ -186,19 +186,13 @@ public class ReportService {
         partiesEntries.add(new String[]{"Dirección Demand.:",
             defendant != null ? safeText(defendant.getAddress(), "N/A") : "N/A"});
 
-        Lawyer lawyer = caseFile.getAssignedLawyer();
-        partiesEntries.add(new String[]{"Abogado Asignado:",
-            lawyer != null ? safeText(lawyer.getName(), "N/A") : "N/A"});
-        partiesEntries.add(new String[]{"Correo / Matrícula:",
-            lawyer != null
-                    ? safeText(lawyer.getEmail(), "N/A")
-                    + (lawyer.getLicenseNumber() != null && !lawyer.getLicenseNumber().isEmpty()
-                            ? " (" + lawyer.getLicenseNumber() + ")" : "")
-                    : "N/A"});
+        List<Lawyer> assignedLawyers = caseFile.getAssignedLawyers();
+        partiesEntries.add(new String[]{"Abogados Asignados:", caseFile.getAssignedLawyersDisplay()});
+        partiesEntries.add(new String[]{"Correos / Matrículas:", formatLawyersContactSummary(assignedLawyers)});
 
         List<PdfReportExporter.KeyValueSection> infoSections = List.of(
                 new PdfReportExporter.KeyValueSection("Datos Generales del Expediente", generalEntries),
-                new PdfReportExporter.KeyValueSection("Partes Procesales y Abogado Responsable", partiesEntries)
+                new PdfReportExporter.KeyValueSection("Partes Procesales y Abogados Responsables", partiesEntries)
         );
 
         String[] deadlineHeaders = {"Fecha Objetivo", "Tipo", "Audiencia / Diligencia", "Disposición", "Responsable", "Estado"};
@@ -298,7 +292,6 @@ public class ReportService {
         String actorLabel = buildActorLabel(current);
         String docket = safeText(caseFile.getDocketNumber(), "N/A");
         Client client = caseFile.getClient();
-        Lawyer lawyer = caseFile.getAssignedLawyer();
 
         List<String[]> headerEntries = new ArrayList<>();
         headerEntries.add(new String[]{"Código de Juicio:", docket});
@@ -313,8 +306,7 @@ public class ReportService {
             client != null ? safeText(client.getIdNumber(), "N/A") : "N/A"});
         headerEntries.add(new String[]{"Contacto Cliente:",
             client != null ? safeText(client.getPhone(), "N/A") + " | " + safeText(client.getEmail(), "N/A") : "N/A"});
-        headerEntries.add(new String[]{"Abogado Asignado:",
-            lawyer != null ? safeText(lawyer.getName(), "N/A") : "N/A"});
+        headerEntries.add(new String[]{"Abogados Asignados:", caseFile.getAssignedLawyersDisplay()});
 
         List<PdfReportExporter.KeyValueSection> infoSections = List.of(
                 new PdfReportExporter.KeyValueSection("Encabezado del Expediente y Cliente", headerEntries)
@@ -420,6 +412,27 @@ public class ReportService {
         return (user != null)
                 ? user.getName() + " (" + user.getEmail() + ")"
                 : "Usuario del Sistema";
+    }
+
+    private static String formatLawyersContactSummary(List<Lawyer> lawyers) {
+        if (lawyers == null || lawyers.isEmpty()) {
+            return "N/A";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Lawyer lawyer : lawyers) {
+            if (lawyer == null) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append("; ");
+            }
+            sb.append(safeText(lawyer.getEmail(), "N/A"));
+            String license = lawyer.getLicenseNumber();
+            if (license != null && !license.trim().isEmpty()) {
+                sb.append(" (").append(license.trim()).append(')');
+            }
+        }
+        return sb.length() > 0 ? sb.toString() : "N/A";
     }
 
     private static String safeText(String value, String fallback) {

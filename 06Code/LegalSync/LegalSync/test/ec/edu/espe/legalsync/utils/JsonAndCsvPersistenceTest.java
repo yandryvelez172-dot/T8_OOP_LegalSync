@@ -234,4 +234,33 @@ public class JsonAndCsvPersistenceTest {
         assertEquals(auditCountBeforeFailure + 1, audits.size());
         assertTrue(audits.get(audits.size() - 1).getAction().contains("EXPORT_CASE_BILLING_CSV"));
     }
+
+    @Test
+    public void testMultiLawyerCsvExportSanitizationAndImportRoundTrip() throws Exception {
+        jsonManager.initializeStorage();
+        Lawyer director = JsonFileManager.createDefaultDirector();
+        Lawyer partner = new Lawyer(2, "Dra. Verónica Núñez", "socia@legalsync.ec",
+                "admin123", ec.edu.espe.legalsync.model.Role.PARTNER, true, "Socia Principal", "MAT-17-2021-088");
+        Client client = new Client(10, "1715489632", "María José Peña",
+                "0991234567", "mpena@correo.ec", "Av. España, Quito");
+        Defendant defendant = new Defendant(10, "1708899441", "Jorge Ibáñez", "0994455667", "Quito");
+
+        CaseFile multiCase = new CaseFile(
+                310, "17203-2026-00310", "Juicio con equipo legal",
+                "Ordinario", LegalCategory.CIVIL, Priority.HIGH,
+                "Unidad Judicial Civil Quito", CaseStatus.ACTIVE,
+                LocalDate.of(2026, 11, 25), client, defendant,
+                List.of(director, partner)
+        );
+
+        Path casesCsv = csvGenerator.exportCasesReport(List.of(multiCase));
+        List<String[]> rows = csvGenerator.readCsvReport(casesCsv);
+        assertEquals("Abogados Asignados", rows.get(0)[11]);
+        assertEquals("Director Principal, Dra. Verónica Núñez", rows.get(1)[11]);
+
+        List<CaseFile> imported = csvGenerator.importCasesFromCsv(casesCsv);
+        assertEquals(1, imported.size());
+        assertEquals(2, imported.get(0).getAssignedLawyers().size());
+        assertEquals("Director Principal, Dra. Verónica Núñez", imported.get(0).getAssignedLawyersDisplay());
+    }
 }

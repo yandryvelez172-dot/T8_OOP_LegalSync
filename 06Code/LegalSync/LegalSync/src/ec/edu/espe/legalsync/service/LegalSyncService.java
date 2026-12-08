@@ -177,6 +177,28 @@ public class LegalSyncService {
                 client, defendant, lawyer);
     }
 
+    public CaseFile registerCaseFile(int caseId, String docketNumber, String title, String processClass,
+            String category, String priority, String judicialUnit, String status, String openingDate,
+            Client client, Defendant defendant, List<Lawyer> lawyers) throws LegalSyncException {
+        LegalCategory parsedCategory = LegalCategory.fromString(category);
+        Priority parsedPriority = Priority.fromString(priority);
+        CaseStatus parsedStatus = CaseStatus.fromString(status);
+        LocalDate parsedDate = ConsoleInputValidator.parseDateStrict(openingDate);
+        return caseService.registerCaseFile(caseId, docketNumber, title, processClass,
+                parsedCategory, parsedPriority, judicialUnit, parsedStatus, parsedDate,
+                client, defendant, lawyers);
+    }
+
+    public CaseFile updateCase(int caseId, String docketNumber, String title, String processClass,
+            LegalCategory category, Priority priority, CaseStatus status, String judicialUnit,
+            LocalDate openingDate, Client client, List<Lawyer> assignedLawyers,
+            String defendantIdNumber, String defendantName,
+            String defendantContactInfo, String defendantAddress) throws LegalSyncException {
+        return caseService.updateCase(caseId, docketNumber, title, processClass, category, priority,
+                status, judicialUnit, openingDate, client, assignedLawyers,
+                defendantIdNumber, defendantName, defendantContactInfo, defendantAddress);
+    }
+
     public void updateCaseStatus(int caseId, String newStatus, String newPriority) throws LegalSyncException {
         CaseStatus parsedStatus = (newStatus != null && !newStatus.trim().isEmpty())
                 ? CaseStatus.fromString(newStatus)
@@ -193,6 +215,10 @@ public class LegalSyncService {
 
     public List<CaseFile> searchByClientName(String query) {
         return searchEngine.searchByClientName(caseService.getAllCases(), query);
+    }
+
+    public List<CaseFile> searchByLawyerName(String query) {
+        return searchEngine.searchByLawyerName(caseService.getAllCases(), query);
     }
 
     public List<CaseFile> filterByCategory(String category) throws ValidationException {

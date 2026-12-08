@@ -3,13 +3,16 @@ package ec.edu.espe.legalsync.model;
 import ec.edu.espe.legalsync.exception.ValidationException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.StringJoiner;
 
 /**
  * Core aggregate entity representing a judicial case file (SRS FR-004, Sec. 6).
  * Implements UML Composition (documents, evidences, deadlines, expenses),
- * Aggregation (client, defendant), and Association (assignedLawyer).
+ * Aggregation (client, defendant), and Association (assignedLawyers / primary
+ * assignedLawyer).
  *
  * @author CodeLex Team, ESPE
  */
@@ -31,8 +34,9 @@ public class CaseFile {
     private Client client;
     private Defendant defendant;
 
-    // Association relationship
+    // Association relationships (primary assignedLawyer kept synchronized for backward compatibility)
     private Lawyer assignedLawyer;
+    private List<Lawyer> assignedLawyers = new ArrayList<>();
 
     // Composition relationships
     private List<Document> documents;
@@ -41,6 +45,7 @@ public class CaseFile {
     private List<Expense> expenses;
 
     public CaseFile() {
+        this.assignedLawyers = new ArrayList<>();
         this.documents = new ArrayList<>();
         this.evidences = new ArrayList<>();
         this.deadlines = new ArrayList<>();
@@ -65,7 +70,25 @@ public class CaseFile {
         this.openingDate = openingDate;
         this.client = client;
         this.defendant = defendant;
-        this.assignedLawyer = assignedLawyer;
+        setAssignedLawyer(assignedLawyer);
+    }
+
+    public CaseFile(int caseId, String docketNumber, String title, String processClass,
+            LegalCategory category, Priority priority, String judicialUnit, CaseStatus status,
+            LocalDate openingDate, Client client, Defendant defendant, List<Lawyer> assignedLawyers) {
+        this();
+        this.caseId = caseId;
+        this.docketNumber = (docketNumber != null) ? docketNumber.trim() : "";
+        this.title = (title != null) ? title.trim() : "";
+        this.processClass = (processClass != null) ? processClass.trim() : "";
+        this.category = category;
+        this.priority = priority;
+        this.judicialUnit = (judicialUnit != null) ? judicialUnit.trim() : "";
+        this.status = status;
+        this.openingDate = openingDate;
+        this.client = client;
+        this.defendant = defendant;
+        setAssignedLawyers(assignedLawyers);
     }
 
     /**
@@ -75,6 +98,7 @@ public class CaseFile {
      * @return true if all mandatory fields are present and valid
      */
     public boolean validateMandatoryFields() {
+        syncAssignedLawyers();
         return caseId > 0
                 && isNotBlank(docketNumber)
                 && isNotBlank(title)
@@ -86,7 +110,7 @@ public class CaseFile {
                 && openingDate != null
                 && client != null
                 && defendant != null
-                && assignedLawyer != null;
+                && !assignedLawyers.isEmpty();
     }
 
     /**
@@ -129,8 +153,9 @@ public class CaseFile {
         if (defendant == null) {
             throw new ValidationException("ERR-CASE-DEFENDANT", "El expediente debe tener un demandado asociado.");
         }
-        if (assignedLawyer == null) {
-            throw new ValidationException("ERR-CASE-LAWYER", "El expediente debe tener un abogado asignado.");
+        syncAssignedLawyers();
+        if (assignedLawyers.isEmpty()) {
+            throw new ValidationException("ERR-CASE-LAWYER", "El expediente debe tener al menos un abogado asignado.");
         }
     }
 
@@ -216,6 +241,7 @@ public class CaseFile {
     }
 
     private void ensureListsInitialized() {
+        syncAssignedLawyers();
         if (this.documents == null) {
             this.documents = new ArrayList<>();
         }
@@ -230,9 +256,52 @@ public class CaseFile {
         }
     }
 
+    private static boolean isSameLawyer(Lawyer first, Lawyer second) {
+        if (first == second) {
+            return true;
+        }
+        if (first == null || second == null) {
+            return false;
+        }
+        if (first.getUserId() > 0 && second.getUserId() > 0 && first.getUserId() == second.getUserId()) {
+            return true;
+        }
+        String firstEmail = first.getEmail();
+        String secondEmail = second.getEmail();
+        return isNotBlank(firstEmail) && isNotBlank(secondEmail)
+                && firstEmail.trim().equalsIgnoreCase(secondEmail.trim());
+    }
+
+    private void syncAssignedLawyers() {
+        if (this.assignedLawyers == null) {
+            this.assignedLawyers = new ArrayList<>();
+        }
+        List<Lawyer> normalized = new ArrayList<>();
+        for (Lawyer candidate : this.assignedLawyers) {
+            if (candidate == null) {
+                continue;
+            }
+            boolean duplicate = false;
+            for (Lawyer existing : normalized) {
+                if (isSameLawyer(existing, candidate)) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                normalized.add(candidate);
+            }
+        }
+        if (normalized.isEmpty() && this.assignedLawyer != null) {
+            normalized.add(this.assignedLawyer);
+        }
+        this.assignedLawyers = normalized;
+        this.assignedLawyer = normalized.isEmpty() ? null : normalized.get(0);
+    }
+
     public String getSummary() {
         String clientName = (client != null) ? client.getName() : "N/A";
-        String lawyerName = (assignedLawyer != null) ? assignedLawyer.getName() : "N/A";
+        String lawyerName = getAssignedLawyersDisplay();
         String categoryText = (category != null) ? category.getDisplayName() : "N/A";
         String priorityText = (priority != null) ? priority.getDisplayName() : "N/A";
         String statusText = (status != null) ? status.getDisplayName() : "N/A";
@@ -347,11 +416,85 @@ public class CaseFile {
     }
 
     public Lawyer getAssignedLawyer() {
+        syncAssignedLawyers();
         return assignedLawyer;
     }
 
     public void setAssignedLawyer(Lawyer assignedLawyer) {
-        this.assignedLawyer = assignedLawyer;
+        setAssignedLawyers(assignedLawyer != null
+                ? Collections.singletonList(assignedLawyer)
+                : Collections.emptyList());
+    }
+
+    public List<Lawyer> getAssignedLawyers() {
+        syncAssignedLawyers();
+        return Collections.unmodifiableList(new ArrayList<>(assignedLawyers));
+    }
+
+    public void setAssignedLawyers(List<Lawyer> lawyers) {
+        List<Lawyer> normalized = new ArrayList<>();
+        if (lawyers != null) {
+            for (Lawyer candidate : lawyers) {
+                if (candidate == null) {
+                    continue;
+                }
+                boolean duplicate = false;
+                for (Lawyer existing : normalized) {
+                    if (isSameLawyer(existing, candidate)) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (!duplicate) {
+                    normalized.add(candidate);
+                }
+            }
+        }
+        this.assignedLawyers = normalized;
+        this.assignedLawyer = normalized.isEmpty() ? null : normalized.get(0);
+    }
+
+    public boolean addAssignedLawyer(Lawyer lawyer) {
+        syncAssignedLawyers();
+        if (lawyer == null) {
+            return false;
+        }
+        for (Lawyer existing : this.assignedLawyers) {
+            if (isSameLawyer(existing, lawyer)) {
+                return false;
+            }
+        }
+        this.assignedLawyers.add(lawyer);
+        this.assignedLawyer = this.assignedLawyers.get(0);
+        return true;
+    }
+
+    public boolean removeAssignedLawyer(Lawyer lawyer) {
+        syncAssignedLawyers();
+        if (lawyer == null) {
+            return false;
+        }
+        boolean removed = this.assignedLawyers.removeIf(existing -> isSameLawyer(existing, lawyer));
+        this.assignedLawyer = this.assignedLawyers.isEmpty() ? null : this.assignedLawyers.get(0);
+        return removed;
+    }
+
+    public String getAssignedLawyersDisplay() {
+        syncAssignedLawyers();
+        if (assignedLawyers.isEmpty()) {
+            return "N/A";
+        }
+        StringJoiner joiner = new StringJoiner(", ");
+        for (Lawyer lawyer : assignedLawyers) {
+            String name = lawyer.getName();
+            if (isNotBlank(name)) {
+                joiner.add(name.trim());
+            } else if (isNotBlank(lawyer.getEmail())) {
+                joiner.add(lawyer.getEmail().trim());
+            }
+        }
+        String result = joiner.toString();
+        return result.isEmpty() ? "N/A" : result;
     }
 
     public List<Document> getDocuments() {

@@ -145,12 +145,14 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
         } else if (!existingCases.isEmpty()) {
             boolean migratedEmbeddedLawyers = false;
             for (CaseFile cf : existingCases) {
-                if (cf != null && cf.getAssignedLawyer() != null) {
-                    Lawyer assigned = cf.getAssignedLawyer();
-                    if (assigned.getPassword() != null && !assigned.getPassword().trim().isEmpty()
-                            && !PasswordEncryptor.isEncrypted(assigned.getPassword())) {
-                        assigned.setPassword(PasswordEncryptor.encrypt(assigned.getPassword().trim()));
-                        migratedEmbeddedLawyers = true;
+                if (cf != null) {
+                    for (Lawyer assigned : cf.getAssignedLawyers()) {
+                        if (assigned != null && assigned.getPassword() != null
+                                && !assigned.getPassword().trim().isEmpty()
+                                && !PasswordEncryptor.isEncrypted(assigned.getPassword())) {
+                            assigned.setPassword(PasswordEncryptor.encrypt(assigned.getPassword().trim()));
+                            migratedEmbeddedLawyers = true;
+                        }
                     }
                 }
             }
