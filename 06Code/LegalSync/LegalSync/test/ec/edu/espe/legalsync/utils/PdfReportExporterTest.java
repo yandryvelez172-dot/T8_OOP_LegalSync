@@ -224,4 +224,84 @@ public class PdfReportExporterTest {
         assertTrue(content.contains(second.getEmail()));
         assertTrue(content.trim().endsWith("%%EOF"));
     }
+
+    @Test
+    public void testGeneratedPdfsEmbedWatermarkXObjectValidXrefAndPreserveText() throws Exception {
+        LegalSyncService service = new LegalSyncService(tempDir);
+        service.authenticate("director@legalsync.ec", "admin123");
+
+        Client client = service.registerClient("1715489632", "María José Peña",
+                "0991234567", "mpena@correo.ec", "Av. 6 de Diciembre, Quito");
+        Defendant def = service.getClientService().createValidatedDefendant(
+                204, "1708899441", "Jorge Luis Ibáñez", "0994455667", "Carcelén, Quito");
+        List<Lawyer> lawyers = service.getAuthenticationService().getLawyers();
+        assertTrue(lawyers.size() >= 2);
+        Lawyer first = lawyers.get(0);
+        Lawyer second = lawyers.get(1);
+
+        CaseFile created = service.getCaseService().registerCaseFile(
+                204, "17203-2026-01024", "Juicio Marca de Agua",
+                "Procedimiento Ordinario", LegalCategory.CIVIL, Priority.HIGH,
+                "Unidad Judicial Civil Quito", CaseStatus.ACTIVE,
+                LocalDate.of(2026, 11, 12), client, def, List.of(first, second));
+
+        Path dossierPdf = tempDir.resolve("reports").resolve("dossier_watermark.pdf");
+        service.getReportService().exportCaseDossierPdf(created, dossierPdf);
+        String dossierText = Files.readString(dossierPdf, StandardCharsets.ISO_8859_1);
+
+        assertValidPdfWithWatermarkAndXref(dossierText);
+        assertTrue(dossierText.contains("17203-2026-01024"));
+        assertTrue(dossierText.contains(first.getEmail()));
+        assertTrue(dossierText.contains(second.getEmail()));
+
+        Path tablePdf = tempDir.resolve("reports").resolve("tabla_watermark.pdf");
+        PdfReportExporter.exportTableToPdf(
+                tablePdf,
+                "Listado Consolidado con Marca de Agua",
+                "Director Principal (director@legalsync.ec)",
+                new String[]{"ID", "Juicio", "Abogados"},
+                java.util.Collections.singletonList(new String[]{"204", "17203-2026-01024", created.getAssignedLawyersDisplay()}),
+                List.of("Total de expedientes: 1")
+        );
+        String tableText = Files.readString(tablePdf, StandardCharsets.ISO_8859_1);
+        assertValidPdfWithWatermarkAndXref(tableText);
+        assertTrue(tableText.contains("Listado Consolidado con Marca de Agua"));
+        assertTrue(tableText.contains("17203-2026-01024"));
+    }
+
+    private static void assertValidPdfWithWatermarkAndXref(String pdfText) {
+        assertTrue("Header %PDF-1.4 expected", pdfText.startsWith("%PDF-1.4"));
+        assertTrue("Trailer %%EOF expected", pdfText.trim().endsWith("%%EOF"));
+        assertTrue("Watermark Image XObject expected", pdfText.contains("/Type /XObject /Subtype /Image"));
+        assertTrue("JPEG DCTDecode filter expected", pdfText.contains("/Filter /DCTDecode"));
+        assertTrue("DeviceRGB color space expected", pdfText.contains("/ColorSpace /DeviceRGB"));
+        assertTrue("Page resource WatermarkLogo expected", pdfText.contains("/XObject << /WatermarkLogo 5 0 R >>"));
+
+        int drawIndex = pdfText.indexOf("/WatermarkLogo Do");
+        assertTrue("Watermark drawing operator '/WatermarkLogo Do' expected", drawIndex > 0);
+        int streamStart = pdfText.indexOf("stream\n", pdfText.indexOf("7 0 obj"));
+        int firstBtAfterStream = pdfText.indexOf("BT ", streamStart);
+        assertTrue("Watermark must be drawn before page text blocks", drawIndex > streamStart && drawIndex < firstBtAfterStream);
+
+        int startxrefMarker = pdfText.lastIndexOf("startxref\n");
+        assertTrue("startxref marker expected", startxrefMarker > 0);
+        int eofMarker = pdfText.indexOf("\n%%EOF", startxrefMarker);
+        int xrefOffset = Integer.parseInt(pdfText.substring(startxrefMarker + "startxref\n".length(), eofMarker).trim());
+        assertTrue("xref must start at exact startxref byte offset", pdfText.startsWith("xref\n", xrefOffset));
+
+        int trailerIdx = pdfText.indexOf("trailer\n", xrefOffset);
+        String[] xrefLines = pdfText.substring(xrefOffset, trailerIdx).split("\n");
+        assertTrue("xref table must contain header + free entry + objects", xrefLines.length > 6);
+        assertEquals("xref", xrefLines[0].trim());
+        String[] headerParts = xrefLines[1].trim().split("\\s+");
+        int totalEntries = Integer.parseInt(headerParts[1]);
+        assertEquals(totalEntries + 2, xrefLines.length);
+
+        for (int objId = 1; objId < totalEntries; objId++) {
+            String entryLine = xrefLines[objId + 2].trim();
+            int objOffset = Integer.parseInt(entryLine.substring(0, 10));
+            assertTrue("Object " + objId + " must start at exact xref offset " + objOffset,
+                    pdfText.startsWith(objId + " 0 obj\n", objOffset));
+        }
+    }
 }

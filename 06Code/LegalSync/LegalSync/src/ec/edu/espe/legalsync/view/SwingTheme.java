@@ -1,6 +1,7 @@
 package ec.edu.espe.legalsync.view;
 
 import ec.edu.espe.legalsync.exception.LegalSyncException;
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -183,6 +184,7 @@ public final class SwingTheme {
     public static final Font FONT_MONO = new Font("Monospaced", Font.PLAIN, 12);
 
     private static final String LOGO_CLASSPATH = "/ec/edu/espe/legalsync/view/logo_tja.png";
+    public static final float DEFAULT_WATERMARK_OPACITY = 0.07f;
     private static final String BUTTON_STATE_LISTENER_KEY = "legalsync.buttonStateListener";
     private static final String BUTTON_ROLE_KEY = "legalsync.buttonRole";
     private static final String ROLE_PRIMARY = "PRIMARY";
@@ -961,6 +963,41 @@ public final class SwingTheme {
             styleMenuBar(frame.getJMenuBar());
         }
         applyThemeRecursive(frame.getContentPane());
+        applyLogoWatermark(frame);
+    }
+
+    /**
+     * Installs a subtle, non-interactive centered corporate logo watermark on
+     * the target {@link JFrame} using {@link #DEFAULT_WATERMARK_OPACITY}.
+     *
+     * @param frame target window
+     */
+    public static void applyLogoWatermark(JFrame frame) {
+        applyLogoWatermark(frame, DEFAULT_WATERMARK_OPACITY);
+    }
+
+    /**
+     * Installs or updates a subtle, non-interactive centered corporate logo
+     * watermark on the target {@link JFrame} glass pane without intercepting
+     * mouse or keyboard events. Degrades gracefully if {@code logo_tja.png} is
+     * unavailable at runtime.
+     *
+     * @param frame target window
+     * @param opacity watermark opacity clamped to {@code [0.0f, 1.0f]}
+     */
+    public static void applyLogoWatermark(JFrame frame, float opacity) {
+        if (frame == null) {
+            return;
+        }
+        float clamped = Math.max(0.0f, Math.min(1.0f, opacity));
+        if (frame.getGlassPane() instanceof LogoWatermarkPane existing) {
+            existing.setWatermarkOpacity(clamped);
+            existing.setVisible(true);
+            return;
+        }
+        LogoWatermarkPane pane = new LogoWatermarkPane(frame, clamped);
+        frame.setGlassPane(pane);
+        pane.setVisible(true);
     }
 
     private static void styleMenuBar(JMenuBar menuBar) {
@@ -2311,6 +2348,84 @@ public final class SwingTheme {
 
             pnlDaysGrid.revalidate();
             pnlDaysGrid.repaint();
+        }
+    }
+
+    /**
+     * Non-interactive transparent overlay rendering {@code logo_tja.png}
+     * centered at low opacity without blocking mouse or keyboard input.
+     */
+    private static final class LogoWatermarkPane extends JComponent {
+
+        private static final long serialVersionUID = 1L;
+
+        private final JFrame ownerFrame;
+        private float opacity;
+        private int cachedBucketSize = -1;
+        private BufferedImage cachedScaledWatermark;
+
+        private LogoWatermarkPane(JFrame ownerFrame, float opacity) {
+            this.ownerFrame = ownerFrame;
+            this.opacity = opacity;
+            setOpaque(false);
+            setFocusable(false);
+        }
+
+        private void setWatermarkOpacity(float opacity) {
+            if (Math.abs(this.opacity - opacity) > 0.001f) {
+                this.opacity = opacity;
+                repaint();
+            }
+        }
+
+        @Override
+        public boolean contains(int x, int y) {
+            return false;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            int w = getWidth();
+            int h = getHeight();
+            if (w <= 0 || h <= 0) {
+                return;
+            }
+            int topOffset = (ownerFrame != null && ownerFrame.getJMenuBar() != null)
+                    ? ownerFrame.getJMenuBar().getHeight()
+                    : 0;
+            int bodyHeight = Math.max(1, h - topOffset);
+            int rawTarget = (int) Math.round(Math.min(w, bodyHeight) * 0.56);
+            int clamped = Math.max(140, Math.min(440, rawTarget));
+            int bucketSize = Math.max(144, (clamped / 24) * 24);
+
+            if (bucketSize != cachedBucketSize) {
+                cachedBucketSize = bucketSize;
+                cachedScaledWatermark = loadTransparentLogoImage(null, bucketSize, bucketSize);
+            }
+            if (cachedScaledWatermark == null) {
+                return;
+            }
+
+            int imgW = cachedScaledWatermark.getWidth();
+            int imgH = cachedScaledWatermark.getHeight();
+            int x = (w - imgW) / 2;
+            int y = topOffset + ((bodyHeight - imgH) / 2);
+
+            Rectangle clip = g.getClipBounds();
+            if (clip != null && !clip.intersects(x, y, imgW, imgH)) {
+                return;
+            }
+
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, opacity));
+                g2.drawImage(cachedScaledWatermark, x, y, null);
+            } finally {
+                g2.dispose();
+            }
         }
     }
 }

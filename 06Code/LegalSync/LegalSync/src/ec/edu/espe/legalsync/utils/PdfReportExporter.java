@@ -1,8 +1,12 @@
 package ec.edu.espe.legalsync.utils;
 
 import ec.edu.espe.legalsync.exception.PersistenceException;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import javax.imageio.ImageIO;
 
 /**
  * Pure-Java PDF 1.4 document generator requiring zero external libraries.
@@ -40,7 +45,28 @@ public final class PdfReportExporter {
     private static final DateTimeFormatter TIMESTAMP_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
+    private static final String WATERMARK_LOGO_CLASSPATH = "/ec/edu/espe/legalsync/view/logo_tja.png";
+    private static final String WATERMARK_XOBJECT_NAME = "WatermarkLogo";
+    private static final int WATERMARK_MAX_DIMENSION = 420;
+    private static final double WATERMARK_INTENSITY = 0.12;
+
+    private static volatile boolean watermarkLoadAttempted = false;
+    private static volatile WatermarkImageAsset cachedWatermarkAsset = null;
+
     private PdfReportExporter() {
+    }
+
+    private static final class WatermarkImageAsset {
+
+        private final byte[] jpegBytes;
+        private final int width;
+        private final int height;
+
+        private WatermarkImageAsset(byte[] jpegBytes, int width, int height) {
+            this.jpegBytes = jpegBytes;
+            this.width = width;
+            this.height = height;
+        }
     }
 
     /**
@@ -136,11 +162,12 @@ public final class PdfReportExporter {
 
         float usableWidth = PAGE_WIDTH - (2.0f * MARGIN_X);
         float[] colWidths = computeColumnWidths(headers, safeRows, usableWidth);
+        WatermarkImageAsset watermark = loadWatermarkAsset();
 
         List<String> pageStreams = buildPageStreams(
-                safeTitle, safeUser, timestamp, headers, colWidths, safeRows, safeSummary, usableWidth);
+                safeTitle, safeUser, timestamp, headers, colWidths, safeRows, safeSummary, usableWidth, watermark);
 
-        byte[] pdfBytes = assemblePdf14Document(pageStreams);
+        byte[] pdfBytes = assemblePdf14Document(pageStreams, watermark);
 
         try {
             Path parent = outputPath.toAbsolutePath().getParent();
@@ -199,11 +226,12 @@ public final class PdfReportExporter {
         String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMATTER);
 
         float usableWidth = PAGE_WIDTH - (2.0f * MARGIN_X);
+        WatermarkImageAsset watermark = loadWatermarkAsset();
         List<String> pageStreams = buildStructuredPageStreams(
                 safeTitle, safeUser, timestamp, safeMetaRight,
-                safeInfo, safeTables, safeSummaryTitle, safeSummary, usableWidth);
+                safeInfo, safeTables, safeSummaryTitle, safeSummary, usableWidth, watermark);
 
-        byte[] pdfBytes = assemblePdf14Document(pageStreams);
+        byte[] pdfBytes = assemblePdf14Document(pageStreams, watermark);
         try {
             Path parent = outputPath.toAbsolutePath().getParent();
             if (parent != null && !Files.exists(parent)) {
@@ -226,13 +254,14 @@ public final class PdfReportExporter {
             List<TableSection> tableSections,
             String summaryTitle,
             List<String> summaryLines,
-            float usableWidth) {
+            float usableWidth,
+            WatermarkImageAsset watermark) {
 
         List<StringBuilder> pageBuffers = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         pageBuffers.add(current);
 
-        float yCursor = startHeaderOnlyWithMeta(current, reportTitle, generatedBy, timestamp, metaRightLabel);
+        float yCursor = startHeaderOnlyWithMeta(current, reportTitle, generatedBy, timestamp, metaRightLabel, watermark);
 
         final float kvFontSize = 8.0f;
         final float kvLineHeight = 10.4f;
@@ -248,7 +277,7 @@ public final class PdfReportExporter {
             if (yCursor - 42.0f < FOOTER_SAFE_Y) {
                 current = new StringBuilder();
                 pageBuffers.add(current);
-                yCursor = startHeaderOnlyWithMeta(current, reportTitle, generatedBy, timestamp, metaRightLabel);
+                yCursor = startHeaderOnlyWithMeta(current, reportTitle, generatedBy, timestamp, metaRightLabel, watermark);
             }
             yCursor = drawSectionBanner(current, yCursor, usableWidth, section.getTitle());
 
@@ -274,7 +303,7 @@ public final class PdfReportExporter {
                 if (yCursor - rowHeight < FOOTER_SAFE_Y) {
                     current = new StringBuilder();
                     pageBuffers.add(current);
-                    yCursor = startHeaderOnlyWithMeta(current, reportTitle, generatedBy, timestamp, metaRightLabel);
+                    yCursor = startHeaderOnlyWithMeta(current, reportTitle, generatedBy, timestamp, metaRightLabel, watermark);
                     yCursor = drawSectionBanner(current, yCursor, usableWidth, section.getTitle() + " (cont.)");
                 }
 
@@ -316,7 +345,7 @@ public final class PdfReportExporter {
             if (yCursor - 64.0f < FOOTER_SAFE_Y) {
                 current = new StringBuilder();
                 pageBuffers.add(current);
-                yCursor = startHeaderOnlyWithMeta(current, reportTitle, generatedBy, timestamp, metaRightLabel);
+                yCursor = startHeaderOnlyWithMeta(current, reportTitle, generatedBy, timestamp, metaRightLabel, watermark);
             }
             if (!table.getTitle().isEmpty()) {
                 yCursor = drawSectionBanner(current, yCursor, usableWidth, table.getTitle());
@@ -335,7 +364,7 @@ public final class PdfReportExporter {
                 if (yCursor - dynamicRowHeight < FOOTER_SAFE_Y) {
                     current = new StringBuilder();
                     pageBuffers.add(current);
-                    yCursor = startHeaderOnlyWithMeta(current, reportTitle, generatedBy, timestamp, metaRightLabel);
+                    yCursor = startHeaderOnlyWithMeta(current, reportTitle, generatedBy, timestamp, metaRightLabel, watermark);
                     if (!table.getTitle().isEmpty()) {
                         yCursor = drawSectionBanner(current, yCursor, usableWidth, table.getTitle() + " (cont.)");
                     }
@@ -359,7 +388,7 @@ public final class PdfReportExporter {
             if (yCursor - summaryBoxHeight - 8.0f < FOOTER_SAFE_Y) {
                 current = new StringBuilder();
                 pageBuffers.add(current);
-                yCursor = startHeaderOnlyWithMeta(current, reportTitle, generatedBy, timestamp, metaRightLabel);
+                yCursor = startHeaderOnlyWithMeta(current, reportTitle, generatedBy, timestamp, metaRightLabel, watermark);
             }
             drawSummaryBoxWithTitle(current, yCursor - 6.0f, summaryBoxHeight, usableWidth,
                     summaryTitle, wrappedSummary);
@@ -402,14 +431,15 @@ public final class PdfReportExporter {
             float[] colWidths,
             List<String[]> rows,
             List<String> summaryLines,
-            float usableWidth) {
+            float usableWidth,
+            WatermarkImageAsset watermark) {
 
         List<StringBuilder> pageBuffers = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         pageBuffers.add(current);
 
         float yCursor = startNewPage(current, reportTitle, generatedBy, timestamp, rows.size(),
-                headers, colWidths, usableWidth);
+                headers, colWidths, usableWidth, watermark);
 
         for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
             String[] rowValues = rows.get(rowIndex);
@@ -424,7 +454,7 @@ public final class PdfReportExporter {
                 current = new StringBuilder();
                 pageBuffers.add(current);
                 yCursor = startNewPage(current, reportTitle, generatedBy, timestamp, rows.size(),
-                        headers, colWidths, usableWidth);
+                        headers, colWidths, usableWidth, watermark);
             }
 
             drawDataRow(current, yCursor, dynamicRowHeight, colWidths, rowValues, wrappedCells,
@@ -442,7 +472,7 @@ public final class PdfReportExporter {
             if (yCursor - summaryBoxHeight - 10.0f < FOOTER_SAFE_Y) {
                 current = new StringBuilder();
                 pageBuffers.add(current);
-                yCursor = startHeaderOnly(current, reportTitle, generatedBy, timestamp, rows.size());
+                yCursor = startHeaderOnly(current, reportTitle, generatedBy, timestamp, rows.size(), watermark);
             }
             drawSummaryBox(current, yCursor - 10.0f, summaryBoxHeight, usableWidth, wrappedSummary);
         }
@@ -462,9 +492,10 @@ public final class PdfReportExporter {
             String reportTitle,
             String generatedBy,
             String timestamp,
-            int totalRecords) {
+            int totalRecords,
+            WatermarkImageAsset watermark) {
         return startHeaderOnlyWithMeta(sb, reportTitle, generatedBy, timestamp,
-                "Total de registros: " + totalRecords);
+                "Total de registros: " + totalRecords, watermark);
     }
 
     private static float startHeaderOnlyWithMeta(
@@ -472,7 +503,10 @@ public final class PdfReportExporter {
             String reportTitle,
             String generatedBy,
             String timestamp,
-            String metaRightSegment) {
+            String metaRightSegment,
+            WatermarkImageAsset watermark) {
+
+        appendPageWatermark(sb, watermark);
 
         float headerBottomY = PAGE_HEIGHT - HEADER_BAND_HEIGHT;
 
@@ -522,9 +556,10 @@ public final class PdfReportExporter {
             int totalRecords,
             String[] headers,
             float[] colWidths,
-            float usableWidth) {
+            float usableWidth,
+            WatermarkImageAsset watermark) {
 
-        float cursorY = startHeaderOnly(sb, reportTitle, generatedBy, timestamp, totalRecords);
+        float cursorY = startHeaderOnly(sb, reportTitle, generatedBy, timestamp, totalRecords, watermark);
         return drawTableHeaderBand(sb, cursorY, headers, colWidths, usableWidth);
     }
 
@@ -904,9 +939,212 @@ public final class PdfReportExporter {
         return out.toString();
     }
 
-    private static byte[] assemblePdf14Document(List<String> pageStreams) {
+    private static void appendPageWatermark(StringBuilder sb, WatermarkImageAsset watermark) {
+        if (watermark == null || watermark.width <= 0 || watermark.height <= 0) {
+            return;
+        }
+        float bodyHeight = Math.max(100.0f, PAGE_HEIGHT - HEADER_BAND_HEIGHT - FOOTER_SAFE_Y);
+        float maxBoxW = PAGE_WIDTH * 0.44f;
+        float maxBoxH = bodyHeight * 0.68f;
+        float scale = Math.min(maxBoxW / watermark.width, maxBoxH / watermark.height);
+        float drawW = watermark.width * scale;
+        float drawH = watermark.height * scale;
+        float drawX = (PAGE_WIDTH - drawW) / 2.0f;
+        float drawY = FOOTER_SAFE_Y + ((bodyHeight - drawH) / 2.0f);
+        sb.append("q ")
+          .append(fmt(drawW)).append(" 0 0 ").append(fmt(drawH)).append(' ')
+          .append(fmt(drawX)).append(' ').append(fmt(drawY)).append(" cm /")
+          .append(WATERMARK_XOBJECT_NAME).append(" Do Q\n");
+    }
+
+    private static WatermarkImageAsset loadWatermarkAsset() {
+        if (watermarkLoadAttempted) {
+            return cachedWatermarkAsset;
+        }
+        synchronized (PdfReportExporter.class) {
+            if (watermarkLoadAttempted) {
+                return cachedWatermarkAsset;
+            }
+            watermarkLoadAttempted = true;
+            BufferedImage rawImage = null;
+            try (InputStream stream = PdfReportExporter.class.getResourceAsStream(WATERMARK_LOGO_CLASSPATH)) {
+                if (stream != null) {
+                    rawImage = ImageIO.read(stream);
+                }
+            } catch (Exception ignored) {
+                rawImage = null;
+            }
+            if (rawImage == null) {
+                Path fallbackPath = Path.of("src", "ec", "edu", "espe", "legalsync", "view", "logo_tja.png");
+                if (Files.exists(fallbackPath)) {
+                    try {
+                        rawImage = ImageIO.read(fallbackPath.toFile());
+                    } catch (Exception ignored) {
+                        rawImage = null;
+                    }
+                }
+            }
+            if (rawImage != null && rawImage.getWidth() > 0 && rawImage.getHeight() > 0) {
+                cachedWatermarkAsset = buildShadedRgbJpegWatermark(rawImage);
+            }
+            return cachedWatermarkAsset;
+        }
+    }
+
+    private static WatermarkImageAsset buildShadedRgbJpegWatermark(BufferedImage rawImage) {
+        try {
+            int pixel00 = rawImage.getRGB(0, 0);
+            int bgR = (pixel00 >> 16) & 0xFF;
+            int bgG = (pixel00 >> 8) & 0xFF;
+            int bgB = pixel00 & 0xFF;
+
+            BufferedImage cropped = cropToArtworkBounds(rawImage, bgR, bgG, bgB);
+            BufferedImage scaled = scaleDownProgressive(cropped, WATERMARK_MAX_DIMENSION);
+            int w = scaled.getWidth();
+            int h = scaled.getHeight();
+
+            final double lowDist = 12.0;
+            final double highDist = 48.0;
+            final double span = highDist - lowDist;
+
+            BufferedImage rgbWatermark = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int rgb = scaled.getRGB(x, y);
+                    int r = (rgb >> 16) & 0xFF;
+                    int g = (rgb >> 8) & 0xFF;
+                    int b = rgb & 0xFF;
+
+                    double dr = r - bgR;
+                    double dg = g - bgG;
+                    double db = b - bgB;
+                    double dist = Math.sqrt(dr * dr + dg * dg + db * db);
+
+                    double mask;
+                    if (dist <= lowDist) {
+                        mask = 0.0;
+                    } else if (dist >= highDist) {
+                        mask = 1.0;
+                    } else {
+                        double t = (dist - lowDist) / span;
+                        mask = t * t * (3.0 - 2.0 * t);
+                    }
+
+                    double alpha = mask * WATERMARK_INTENSITY;
+                    double inkR = 55.0 + ((r / 255.0) * 55.0);
+                    double inkG = 50.0 + ((g / 255.0) * 50.0);
+                    double inkB = 45.0 + ((b / 255.0) * 35.0);
+
+                    int outR = clampByte(Math.round((255.0 * (1.0 - alpha)) + (inkR * alpha)));
+                    int outG = clampByte(Math.round((255.0 * (1.0 - alpha)) + (inkG * alpha)));
+                    int outB = clampByte(Math.round((255.0 * (1.0 - alpha)) + (inkB * alpha)));
+                    rgbWatermark.setRGB(x, y, (outR << 16) | (outG << 8) | outB);
+                }
+            }
+
+            ByteArrayOutputStream jpegOut = new ByteArrayOutputStream(16384);
+            if (!ImageIO.write(rgbWatermark, "jpg", jpegOut)) {
+                return null;
+            }
+            byte[] bytes = jpegOut.toByteArray();
+            return bytes.length > 0 ? new WatermarkImageAsset(bytes, w, h) : null;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static BufferedImage cropToArtworkBounds(BufferedImage src, int bgR, int bgG, int bgB) {
+        int w = src.getWidth();
+        int h = src.getHeight();
+        int minX = w;
+        int minY = h;
+        int maxX = -1;
+        int maxY = -1;
+        int stride = (w > 600 || h > 600) ? 4 : 1;
+
+        for (int y = 0; y < h; y += stride) {
+            for (int x = 0; x < w; x += stride) {
+                int rgb = src.getRGB(x, y);
+                int dr = ((rgb >> 16) & 0xFF) - bgR;
+                int dg = ((rgb >> 8) & 0xFF) - bgG;
+                int db = (rgb & 0xFF) - bgB;
+                if ((dr * dr + dg * dg + db * db) > 324) {
+                    if (x < minX) {
+                        minX = x;
+                    }
+                    if (y < minY) {
+                        minY = y;
+                    }
+                    if (x > maxX) {
+                        maxX = x;
+                    }
+                    if (y > maxY) {
+                        maxY = y;
+                    }
+                }
+            }
+        }
+        if (maxX < minX || maxY < minY) {
+            return src;
+        }
+        int pad = Math.max(8, stride * 2);
+        int cropX = Math.max(0, minX - pad);
+        int cropY = Math.max(0, minY - pad);
+        int cropW = Math.min(w - cropX, (maxX - minX) + 1 + (2 * pad));
+        int cropH = Math.min(h - cropY, (maxY - minY) + 1 + (2 * pad));
+        return src.getSubimage(cropX, cropY, cropW, cropH);
+    }
+
+    private static BufferedImage scaleDownProgressive(BufferedImage src, int maxDim) {
+        double ratio = Math.min((double) maxDim / src.getWidth(), (double) maxDim / src.getHeight());
+        int targetW = Math.max(1, (int) Math.round(src.getWidth() * ratio));
+        int targetH = Math.max(1, (int) Math.round(src.getHeight() * ratio));
+
+        BufferedImage current = src;
+        int curW = src.getWidth();
+        int curH = src.getHeight();
+        while (curW > targetW * 2 || curH > targetH * 2) {
+            if (curW > targetW * 2) {
+                curW = Math.max(targetW, curW / 2);
+            }
+            if (curH > targetH * 2) {
+                curH = Math.max(targetH, curH / 2);
+            }
+            current = renderScaledRgbStep(current, curW, curH);
+        }
+        if (curW != targetW || curH != targetH || current == src) {
+            current = renderScaledRgbStep(current, targetW, targetH);
+        }
+        return current;
+    }
+
+    private static BufferedImage renderScaledRgbStep(BufferedImage source, int width, int height) {
+        BufferedImage dest = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = dest.createGraphics();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.drawImage(source, 0, 0, width, height, null);
+        } finally {
+            g2.dispose();
+        }
+        return dest;
+    }
+
+    private static int clampByte(long value) {
+        if (value < 0) {
+            return 0;
+        }
+        return (value > 255) ? 255 : (int) value;
+    }
+
+    private static byte[] assemblePdf14Document(List<String> pageStreams, WatermarkImageAsset watermark) {
         int pageCount = pageStreams.size();
-        int totalObjects = 4 + (pageCount * 2);
+        boolean hasWatermark = watermark != null && watermark.jpegBytes != null && watermark.jpegBytes.length > 0;
+        int watermarkObjId = hasWatermark ? 5 : -1;
+        int firstPageObjId = hasWatermark ? 6 : 5;
+        int totalObjects = (firstPageObjId - 1) + (pageCount * 2);
         List<Integer> offsets = new ArrayList<>(totalObjects);
         ByteArrayOutputStream out = new ByteArrayOutputStream(8192);
 
@@ -923,7 +1161,7 @@ public final class PdfReportExporter {
             if (i > 0) {
                 kidsBuilder.append(' ');
             }
-            kidsBuilder.append(5 + (i * 2)).append(" 0 R");
+            kidsBuilder.append(firstPageObjId + (i * 2)).append(" 0 R");
         }
         offsets.add(out.size());
         writeLatin1(out, "2 0 obj\n<< /Type /Pages /Kids [" + kidsBuilder + "] /Count "
@@ -939,9 +1177,24 @@ public final class PdfReportExporter {
         writeLatin1(out, "4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold "
                 + "/Encoding /WinAnsiEncoding >>\nendobj\n");
 
+        // Optional Object 5: Watermark JPEG Image XObject
+        String pageResourcesDict = "/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> ";
+        if (hasWatermark) {
+            offsets.add(out.size());
+            writeLatin1(out, watermarkObjId + " 0 obj\n"
+                    + "<< /Type /XObject /Subtype /Image /Width " + watermark.width
+                    + " /Height " + watermark.height
+                    + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "
+                    + watermark.jpegBytes.length + " >>\nstream\n");
+            out.write(watermark.jpegBytes, 0, watermark.jpegBytes.length);
+            writeLatin1(out, "\nendstream\nendobj\n");
+            pageResourcesDict = "/Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /"
+                    + WATERMARK_XOBJECT_NAME + " " + watermarkObjId + " 0 R >> >> ";
+        }
+
         // Pages & Content Streams
         for (int i = 0; i < pageCount; i++) {
-            int pageObjId = 5 + (i * 2);
+            int pageObjId = firstPageObjId + (i * 2);
             int contentObjId = pageObjId + 1;
             byte[] streamBytes = pageStreams.get(i).getBytes(StandardCharsets.ISO_8859_1);
 
@@ -949,7 +1202,7 @@ public final class PdfReportExporter {
             writeLatin1(out, pageObjId + " 0 obj\n"
                     + "<< /Type /Page /Parent 2 0 R "
                     + "/MediaBox [0 0 " + fmt(PAGE_WIDTH) + " " + fmt(PAGE_HEIGHT) + "] "
-                    + "/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> "
+                    + pageResourcesDict
                     + "/Contents " + contentObjId + " 0 R >>\n"
                     + "endobj\n");
 
