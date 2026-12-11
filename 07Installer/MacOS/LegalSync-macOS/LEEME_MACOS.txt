@@ -1,0 +1,55 @@
+===============================================================================
+  LEGALSYNC v2.0 — PAQUETE PORTABLE PARA macOS
+  Estudio Jurídico Torres Jiménez & Asociados | Equipo CodeLex (ESPE)
+===============================================================================
+
+1. REQUISITO PREVIO
+-------------------
+Asegúrese de tener instalado Java SE Development Kit (JDK) 24 o superior en su
+Mac (Apple Silicon M1/M2/M3/M4 o Intel). Puede verificar su versión en Terminal:
+
+    java -version
+
+
+2. CÓMO INICIAR LEGALSYNC EN macOS
+----------------------------------
+Por seguridad de macOS, otorgue permisos de ejecución al lanzador una sola vez:
+
+  a) Abra la aplicación "Terminal" y sitúese en esta carpeta:
+     cd "/ruta/a/LegalSync-macOS"
+
+  b) Otorgue permisos de ejecución al script:
+     chmod +x Iniciar_LegalSync.command
+
+  c) A partir de ese momento, simplemente haga DOBLE CLIC sobre el archivo
+     "Iniciar_LegalSync.command" desde Finder (o ejecute ./Iniciar_LegalSync.command).
+
+  Nota: Si Gatekeeper de macOS solicita confirmación al abrirlo por primera vez,
+  haga clic derecho (Control + clic) sobre "Iniciar_LegalSync.command" y elija
+  "Abrir".
+
+
+3. CONFIGURACIÓN DE CONEXIÓN A MONGODB ATLAS (DlgMongoConfig)
+-------------------------------------------------------------
+Por motivos de seguridad, este paquete NO incluye credenciales reales de base
+de datos (únicamente la plantilla config/mongo.properties.example).
+
+  • Al iniciar LegalSync por primera vez sin conexión configurada, el sistema
+    mostrará la opción "Configurar MongoDB...", que abre el asistente visual
+    interactivo (DlgMongoConfig).
+  • Ingrese allí su cadena de conexión URI (mongodb+srv://...) y el nombre de
+    la base de datos (por defecto: legalsync_db), pulse "Probar conexión" y
+    luego "Guardar y conectar".
+  • LegalSync guardará la configuración de forma segura y portable en su perfil
+    local de usuario (~/.legalsync/mongo.properties).
+  • También puede actualizar la conexión en cualquier momento desde la barra de
+    menú superior: Sistema -> Configurar Conexión MongoDB.
+
+
+4. ESTRUCTURA DEL PAQUETE
+-------------------------
+  • LegalSync.jar                     -> Aplicación principal compilada (JDK 24)
+  • lib/                              -> 6 librerías externas (MongoDB, Gson, SLF4J)
+  • config/mongo.properties.example   -> Plantilla de ejemplo (sin credenciales)
+  • Iniciar_LegalSync.command         -> Lanzador ejecutable para Finder / Terminal
+  • LEEME_MACOS.txt                   -> Guía rápida de instalación en macOS

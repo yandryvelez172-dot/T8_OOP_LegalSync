@@ -1,0 +1,8 @@
+# Plantilla de configuración de MongoDB Atlas para LegalSync
+# 1. Copie este archivo en esta misma carpeta con el nombre: mongo.properties
+# 2. Reemplace <usuario>, <password> y <cluster> con su cadena real de MongoDB Atlas.
+# 3. NUNCA suba config/mongo.properties a GitHub (está protegido en .gitignore).
+# Alternativa: defina la variable de entorno LEGALSYNC_MONGO_URI en su sistema operativo.
+
+mongodb.uri=mongodb+srv://<usuario>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority&appName=LegalSync
+mongodb.database=legalsync_db

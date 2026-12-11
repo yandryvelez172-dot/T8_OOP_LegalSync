@@ -12,6 +12,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -280,6 +281,28 @@ public class FrmUsers extends javax.swing.JFrame {
         } else {
             dispose();
         }
+    }
+
+    /**
+     * Selects the user and role administration tab when permitted by RBAC and
+     * focuses the institutional email field.
+     */
+    public void selectUsersManagementTab() {
+        if (tbdUsers.getTabCount() > 0 && canManage) {
+            tbdUsers.setSelectedIndex(0);
+            SwingUtilities.invokeLater(() -> txtEmail.requestFocusInWindow());
+        }
+    }
+
+    /**
+     * Selects the personal password update tab and focuses the current password
+     * field.
+     */
+    public void selectPasswordChangeTab() {
+        if (tbdUsers.getTabCount() > 1) {
+            tbdUsers.setSelectedIndex(1);
+        }
+        SwingUtilities.invokeLater(() -> pwdCurrentPassword.requestFocusInWindow());
     }
 
     /**

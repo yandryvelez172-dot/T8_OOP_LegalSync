@@ -14,6 +14,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -279,6 +280,47 @@ public class FrmClients extends javax.swing.JFrame {
             parentMenu.returnFromModule(this);
         } else {
             dispose();
+        }
+    }
+
+    /**
+     * Switches to the Clients tab with a clean form and focuses the ID/RUC input
+     * for new client registration.
+     */
+    public void openForNewClient() {
+        if (tbdParties.getTabCount() > 0) {
+            tbdParties.setSelectedIndex(0);
+        }
+        clearClientForm();
+        SwingUtilities.invokeLater(() -> txtClientIdNumber.requestFocusInWindow());
+    }
+
+    /**
+     * Switches to the Clients tab and focuses the search bar for client lookup
+     * and management.
+     */
+    public void openForClientSearch() {
+        if (tbdParties.getTabCount() > 0) {
+            tbdParties.setSelectedIndex(0);
+        }
+        SwingUtilities.invokeLater(() -> txtClientSearch.requestFocusInWindow());
+    }
+
+    /**
+     * Switches directly to the Defendants tab, pre-selecting the first linked
+     * defendant record when available and focusing the defendant name field.
+     */
+    public void openForDefendantManagement() {
+        if (tbdParties.getTabCount() > 1) {
+            tbdParties.setSelectedIndex(1);
+        }
+        if (tblDefendants.getRowCount() > 0) {
+            tblDefendants.setRowSelectionInterval(0, 0);
+            loadSelectedDefendantFromTable();
+            syncDefendantActionButtons();
+            SwingUtilities.invokeLater(() -> txtDefName.requestFocusInWindow());
+        } else {
+            SwingUtilities.invokeLater(() -> tblDefendants.requestFocusInWindow());
         }
     }
 

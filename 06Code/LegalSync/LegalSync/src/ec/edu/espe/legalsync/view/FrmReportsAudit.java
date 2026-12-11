@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
@@ -514,6 +515,67 @@ public class FrmReportsAudit extends javax.swing.JFrame {
             parentMenu.returnFromModule(this);
         } else {
             dispose();
+        }
+    }
+
+    /**
+     * Selects the Reports tab and loads the consolidated judicial cases CSV
+     * report preview when authorized by RBAC.
+     */
+    public void openCasesReportPreview() {
+        if (tbdReportsAudit.getTabCount() > 0) {
+            tbdReportsAudit.setSelectedIndex(0);
+        }
+        User user = service.getCurrentUser();
+        if (user != null && user.hasPermission(Permissible.PERMISSION_EXPORT_REPORTS)) {
+            loadCsvPreview(storageSession.getCasesReportPath(), false);
+        }
+        SwingUtilities.invokeLater(() -> btnExportToFolder.requestFocusInWindow());
+    }
+
+    /**
+     * Selects the Reports tab and loads the global billing and pending debts
+     * report preview when authorized by RBAC.
+     */
+    public void openGlobalBillingReportPreview() {
+        if (tbdReportsAudit.getTabCount() > 0) {
+            tbdReportsAudit.setSelectedIndex(0);
+        }
+        User user = service.getCurrentUser();
+        if (user != null && user.hasPermission(Permissible.PERMISSION_EXPORT_REPORTS)) {
+            loadCsvPreview(storageSession.getBillingReportPath(), true);
+        }
+        SwingUtilities.invokeLater(() -> btnPreviewBilling.requestFocusInWindow());
+    }
+
+    /**
+     * Selects the Reports tab, ensures an official report preview is loaded,
+     * and focuses the primary PDF export action button.
+     */
+    public void openOfficialPdfExportTab() {
+        if (tbdReportsAudit.getTabCount() > 0) {
+            tbdReportsAudit.setSelectedIndex(0);
+        }
+        User user = service.getCurrentUser();
+        if (user != null && user.hasPermission(Permissible.PERMISSION_EXPORT_REPORTS)
+                && tblCsvPreview.getRowCount() == 0) {
+            loadCsvPreview(storageSession.getCasesReportPath(), false);
+        }
+        SwingUtilities.invokeLater(() -> btnExportPdf.requestFocusInWindow());
+    }
+
+    /**
+     * Selects the Audit Log tab directly when the authenticated user holds
+     * {@link Permissible#PERMISSION_VIEW_AUDIT} and focuses the filter input.
+     */
+    public void openAuditLogTab() {
+        User user = service.getCurrentUser();
+        if (user != null && user.hasPermission(Permissible.PERMISSION_VIEW_AUDIT)) {
+            if (tbdReportsAudit.getTabCount() > 1) {
+                tbdReportsAudit.setSelectedIndex(1);
+            }
+            loadAuditTable();
+            SwingUtilities.invokeLater(() -> txtAuditFilter.requestFocusInWindow());
         }
     }
 

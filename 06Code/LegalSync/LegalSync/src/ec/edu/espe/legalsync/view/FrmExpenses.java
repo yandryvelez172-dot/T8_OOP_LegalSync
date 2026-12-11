@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -284,6 +285,42 @@ public class FrmExpenses extends javax.swing.JFrame {
         } else {
             dispose();
         }
+    }
+
+    /**
+     * Focuses the itemized expense registration and debt tracking controls.
+     */
+    public void openForExpenseControl() {
+        setTitle("LegalSync — Gastos y Control de Deudas");
+        lblHeaderTitle.setText("Gastos y Control de Deudas");
+        SwingUtilities.invokeLater(() -> {
+            if (canWrite) {
+                txtDescription.requestFocusInWindow();
+            } else {
+                tblCaseExpenses.requestFocusInWindow();
+            }
+        });
+    }
+
+    /**
+     * Focuses the per-case account statement and financial summary view,
+     * pre-selecting the first case in the global account summary table.
+     */
+    public void openForAccountStatement() {
+        setTitle("LegalSync — Estado de Cuenta por Expediente");
+        lblHeaderTitle.setText("Estado de Cuenta por Expediente");
+        if (tblGlobalDebts.getRowCount() > 0) {
+            tblGlobalDebts.setRowSelectionInterval(0, 0);
+            int modelRow = tblGlobalDebts.convertRowIndexToModel(0);
+            int caseId = (Integer) tblGlobalDebts.getModel().getValueAt(modelRow, 6);
+            for (int i = 0; i < indexedCases.size(); i++) {
+                if (indexedCases.get(i).getCaseId() == caseId) {
+                    cmbCaseSelector.setSelectedIndex(i);
+                    break;
+                }
+            }
+        }
+        SwingUtilities.invokeLater(() -> tblGlobalDebts.requestFocusInWindow());
     }
 
     /**

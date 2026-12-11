@@ -40,6 +40,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -706,6 +707,80 @@ public class FrmCases extends javax.swing.JFrame {
         } else {
             dispose();
         }
+    }
+
+    /**
+     * Prepares the Case Management tab in clean creation mode and focuses the
+     * judicial docket code input.
+     */
+    public void openForCaseCreation() {
+        if (tbdCases.getTabCount() > 0) {
+            tbdCases.setSelectedIndex(0);
+        }
+        resetRegistrationDefaults();
+        SwingUtilities.invokeLater(() -> txtDocketNumber.requestFocusInWindow());
+    }
+
+    /**
+     * Switches to the Multi-Criteria Search tab with cleared filters and focuses
+     * the docket/case filter field.
+     */
+    public void openForMultiCriteriaSearch() {
+        if (tbdCases.getTabCount() > 1) {
+            tbdCases.setSelectedIndex(1);
+        }
+        txtSearchCaseId.setText("");
+        txtSearchClient.setText("");
+        if (cmbSearchCategory.getItemCount() > 0) {
+            cmbSearchCategory.setSelectedIndex(0);
+        }
+        if (cmbSearchStatus.getItemCount() > 0) {
+            cmbSearchStatus.setSelectedIndex(0);
+        }
+        applyMultiCriteriaSearch();
+        SwingUtilities.invokeLater(() -> txtSearchCaseId.requestFocusInWindow());
+    }
+
+    /**
+     * Switches to the Search & Consultation tab and opens the complete case
+     * dossier inspector for the first available case file.
+     */
+    public void openForDossierInspection() {
+        if (tbdCases.getTabCount() > 1) {
+            tbdCases.setSelectedIndex(1);
+        }
+        applyMultiCriteriaSearch();
+        if (tblSearchResults.getRowCount() > 0) {
+            tblSearchResults.setRowSelectionInterval(0, 0);
+            int modelRow = tblSearchResults.convertRowIndexToModel(0);
+            int caseId = (Integer) tblSearchResults.getModel().getValueAt(modelRow, 8);
+            showCaseDossier(service.findCaseById(caseId));
+        }
+        SwingUtilities.invokeLater(() -> tblSearchResults.requestFocusInWindow());
+    }
+
+    /**
+     * Switches to the Case Management tab, pre-selects the first existing case
+     * file if present so its assigned lawyers can be updated immediately, and
+     * opens the multi-lawyer selection dialog when permitted by RBAC.
+     */
+    public void openForLawyerAssignment() {
+        if (tbdCases.getTabCount() > 0) {
+            tbdCases.setSelectedIndex(0);
+        }
+        if (tblAllCases.getRowCount() > 0) {
+            tblAllCases.setRowSelectionInterval(0, 0);
+            loadSelectedCaseIntoForm();
+            syncCaseSelectionActions();
+        }
+        SwingUtilities.invokeLater(() -> {
+            if (btnSelectLawyers != null) {
+                btnSelectLawyers.requestFocusInWindow();
+            }
+            if (canWrite && !indexedLawyers.isEmpty() && isShowing()) {
+                openLawyerSelectionDialog();
+            }
+        });
     }
 
     /**

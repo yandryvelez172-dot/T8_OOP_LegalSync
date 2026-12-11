@@ -7,10 +7,31 @@ import ec.edu.espe.legalsync.model.Deadline;
 import ec.edu.espe.legalsync.model.Permissible;
 import ec.edu.espe.legalsync.model.User;
 import ec.edu.espe.legalsync.service.LegalSyncService;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
+import javax.swing.BorderFactory;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 
@@ -27,8 +48,22 @@ public class FrmLegalSync extends javax.swing.JFrame {
     private static final long serialVersionUID = 1L;
 
     private final GuiStorageSession storageSession;
-    private final LegalSyncService service;
+    private LegalSyncService service;
     private DefaultTableModel upcomingTableModel;
+
+    // Runtime-configured menu bar items (keeps Matisse .form untouched)
+    private JMenu mnuHelp;
+    private JMenuItem itmRefreshDashboard;
+    private JMenuItem itmMongoConfig;
+    private JMenuItem itmRegisterClient;
+    private JMenuItem itmUpdateDefendants;
+    private JMenuItem itmConsultDossier;
+    private JMenuItem itmAssignLawyers;
+    private JMenuItem itmAccountStatement;
+    private JMenuItem itmBillingReport;
+    private JMenuItem itmExportPdfReports;
+    private JMenuItem itmQuickGuide;
+    private JMenuItem itmAbout;
 
     public FrmLegalSync() {
         this(new GuiStorageSession(), null);
@@ -48,6 +83,7 @@ public class FrmLegalSync extends javax.swing.JFrame {
     }
 
     private void configureForm() {
+        buildExtendedMenuBar();
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
 
@@ -107,19 +143,162 @@ public class FrmLegalSync extends javax.swing.JFrame {
                 storageSession.getStatusDetail()
         );
 
-        itmUsers.setEnabled(canManageUsers);
-        if (!canManageUsers) {
-            itmUsers.setToolTipText("Disponible únicamente para el Director Principal.");
-        } else {
-            itmUsers.setToolTipText(null);
+        boolean canRead = user == null || user.hasPermission(Permissible.PERMISSION_READ);
+        String readOnlyTooltip = "Modo solo lectura: su rol no permite registrar ni modificar datos.";
+
+        // Sistema (6 options)
+        applyMenuItemRbac(itmRefreshDashboard, canRead, null);
+        applyMenuItemRbac(itmUsers, canManageUsers,
+                "Disponible únicamente para el Director Principal.");
+        applyMenuItemRbac(itmChangePassword, user != null,
+                "Inicie sesión con una cuenta activa para cambiar su contraseña.");
+        applyMenuItemRbac(itmMongoConfig, true, null);
+        applyMenuItemRbac(itmLogout, true, null);
+        applyMenuItemRbac(itmExit, true, null);
+
+        // Clientes (3 options)
+        applyMenuItemRbac(itmRegisterClient, canWrite, readOnlyTooltip);
+        applyMenuItemRbac(itmClients, canRead, null);
+        applyMenuItemRbac(itmUpdateDefendants, canWrite, readOnlyTooltip);
+
+        // Expedientes (4 options)
+        applyMenuItemRbac(itmCases, canWrite, readOnlyTooltip);
+        applyMenuItemRbac(itmSearchCases, canRead, null);
+        applyMenuItemRbac(itmConsultDossier, canRead, null);
+        applyMenuItemRbac(itmAssignLawyers, canWrite, readOnlyTooltip);
+
+        // Operaciones (4 options)
+        applyMenuItemRbac(itmExpenses, canRead, null);
+        applyMenuItemRbac(itmAccountStatement, canRead, null);
+        applyMenuItemRbac(itmSchedule, canRead, null);
+        applyMenuItemRbac(itmAttachments, canRead, null);
+
+        // Reportes (4 options)
+        String exportTooltip = "Su rol no dispone de permisos para generar o exportar reportes.";
+        applyMenuItemRbac(itmReports, canExport, exportTooltip);
+        applyMenuItemRbac(itmBillingReport, canExport, exportTooltip);
+        applyMenuItemRbac(itmExportPdfReports, canExport, exportTooltip);
+        applyMenuItemRbac(itmAuditLog, canViewAudit,
+                "Disponible únicamente para Director Principal y Socios.");
+
+        // Ayuda (2 options)
+        applyMenuItemRbac(itmQuickGuide, true, null);
+        applyMenuItemRbac(itmAbout, true, null);
+    }
+
+    private static void applyMenuItemRbac(JMenuItem item, boolean allowed, String deniedTooltip) {
+        if (item == null) {
+            return;
         }
-        itmAuditLog.setEnabled(canViewAudit);
-        if (!canViewAudit) {
-            itmAuditLog.setToolTipText("Disponible únicamente para Director Principal y Socios.");
-        } else {
-            itmAuditLog.setToolTipText(null);
-        }
-        itmReports.setEnabled(canExport);
+        item.setEnabled(allowed);
+        item.setToolTipText(allowed ? null : deniedTooltip);
+    }
+
+    /**
+     * Populates the top {@link javax.swing.JMenuBar} at runtime with 23
+     * functional {@link JMenuItem} options across 6 top-level menus without
+     * altering any Matisse {@code .form} file.
+     */
+    private void buildExtendedMenuBar() {
+        // 1. Sistema (6 options)
+        itmRefreshDashboard = new JMenuItem("Actualizar Panel Principal");
+        itmRefreshDashboard.addActionListener(evt -> refreshDashboard());
+
+        itmUsers.setText("Gestión de Usuarios y Roles");
+        itmChangePassword.setText("Cambiar Mi Contraseña");
+
+        itmMongoConfig = new JMenuItem("Configurar Conexión MongoDB");
+        itmMongoConfig.addActionListener(evt -> openMongoConfigurationDialog());
+
+        itmLogout.setText("Cerrar Sesión");
+        itmExit.setText("Salir del Sistema");
+
+        mnuSystem.setText("Sistema");
+        mnuSystem.removeAll();
+        mnuSystem.add(itmRefreshDashboard);
+        mnuSystem.add(itmUsers);
+        mnuSystem.add(itmChangePassword);
+        mnuSystem.add(itmMongoConfig);
+        mnuSystem.add(itmLogout);
+        mnuSystem.add(itmExit);
+
+        // 2. Clientes (3 options)
+        itmRegisterClient = new JMenuItem("Registrar Nuevo Cliente");
+        itmRegisterClient.addActionListener(evt -> openRegisterNewClient());
+
+        itmClients.setText("Buscar y Gestionar Clientes");
+
+        itmUpdateDefendants = new JMenuItem("Actualizar Demandados");
+        itmUpdateDefendants.addActionListener(evt -> openUpdateDefendants());
+
+        mnuParties.setText("Clientes");
+        mnuParties.removeAll();
+        mnuParties.add(itmRegisterClient);
+        mnuParties.add(itmClients);
+        mnuParties.add(itmUpdateDefendants);
+
+        // 3. Expedientes (4 options)
+        itmCases.setText("Registrar Nuevo Expediente");
+        itmSearchCases.setText("Buscador Multicriterio de Expedientes");
+
+        itmConsultDossier = new JMenuItem("Consultar Ficha Integral / Dossier");
+        itmConsultDossier.addActionListener(evt -> openConsultDossier());
+
+        itmAssignLawyers = new JMenuItem("Asignar Abogados a Expediente");
+        itmAssignLawyers.addActionListener(evt -> openAssignLawyers());
+
+        mnuCases.setText("Expedientes");
+        mnuCases.removeAll();
+        mnuCases.add(itmCases);
+        mnuCases.add(itmSearchCases);
+        mnuCases.add(itmConsultDossier);
+        mnuCases.add(itmAssignLawyers);
+
+        // 4. Operaciones (4 options)
+        itmExpenses.setText("Gastos y Control de Deudas");
+
+        itmAccountStatement = new JMenuItem("Estado de Cuenta por Expediente");
+        itmAccountStatement.addActionListener(evt -> openAccountStatement());
+
+        itmSchedule.setText("Agenda de Audiencias y Plazos");
+        itmAttachments.setText("Documentos y Evidencias");
+
+        mnuOperations.setText("Operaciones");
+        mnuOperations.removeAll();
+        mnuOperations.add(itmExpenses);
+        mnuOperations.add(itmAccountStatement);
+        mnuOperations.add(itmSchedule);
+        mnuOperations.add(itmAttachments);
+
+        // 5. Reportes (4 options)
+        itmReports.setText("Reporte de Expedientes (CSV / Vista Previa)");
+
+        itmBillingReport = new JMenuItem("Reporte de Facturación Global");
+        itmBillingReport.addActionListener(evt -> openGlobalBillingReport());
+
+        itmExportPdfReports = new JMenuItem("Exportar Reportes Oficiales en PDF");
+        itmExportPdfReports.addActionListener(evt -> openExportPdfReports());
+
+        itmAuditLog.setText("Bitácora de Auditoría");
+
+        mnuReports.setText("Reportes");
+        mnuReports.removeAll();
+        mnuReports.add(itmReports);
+        mnuReports.add(itmBillingReport);
+        mnuReports.add(itmExportPdfReports);
+        mnuReports.add(itmAuditLog);
+
+        // 6. Ayuda (2 options)
+        mnuHelp = new JMenu("Ayuda");
+        itmQuickGuide = new JMenuItem("Guía Rápida de Uso");
+        itmQuickGuide.addActionListener(evt -> showQuickGuideDialog());
+
+        itmAbout = new JMenuItem("Acerca de LegalSync");
+        itmAbout.addActionListener(evt -> showAboutDialog());
+
+        mnuHelp.add(itmQuickGuide);
+        mnuHelp.add(itmAbout);
+        mnbMain.add(mnuHelp);
     }
 
     public final void refreshDashboard() {
@@ -618,11 +797,15 @@ public class FrmLegalSync extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void itmUsersActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_itmUsersActionPerformed
-        openModuleFrame(new FrmUsers(this, storageSession, FrmUsers.ViewMode.USERS_ONLY));
+        FrmUsers usersFrame = new FrmUsers(this, storageSession, 0);
+        openModuleFrame(usersFrame);
+        usersFrame.selectUsersManagementTab();
     }//GEN-LAST:event_itmUsersActionPerformed
 
     private void itmChangePasswordActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_itmChangePasswordActionPerformed
-        openModuleFrame(new FrmUsers(this, storageSession, FrmUsers.ViewMode.PASSWORD_ONLY));
+        FrmUsers usersFrame = new FrmUsers(this, storageSession, 1);
+        openModuleFrame(usersFrame);
+        usersFrame.selectPasswordChangeTab();
     }//GEN-LAST:event_itmChangePasswordActionPerformed
 
     private void itmLogoutActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_itmLogoutActionPerformed
@@ -634,19 +817,27 @@ public class FrmLegalSync extends javax.swing.JFrame {
     }//GEN-LAST:event_itmExitActionPerformed
 
     private void itmClientsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_itmClientsActionPerformed
-        openModuleFrame(new FrmClients(this, storageSession));
+        FrmClients clientsFrame = new FrmClients(this, storageSession);
+        openModuleFrame(clientsFrame);
+        clientsFrame.openForClientSearch();
     }//GEN-LAST:event_itmClientsActionPerformed
 
     private void itmCasesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_itmCasesActionPerformed
-        openModuleFrame(new FrmCases(this, storageSession, 0));
+        FrmCases casesFrame = new FrmCases(this, storageSession, 0);
+        openModuleFrame(casesFrame);
+        casesFrame.openForCaseCreation();
     }//GEN-LAST:event_itmCasesActionPerformed
 
     private void itmSearchCasesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_itmSearchCasesActionPerformed
-        openModuleFrame(new FrmCases(this, storageSession, 1));
+        FrmCases casesFrame = new FrmCases(this, storageSession, 1);
+        openModuleFrame(casesFrame);
+        casesFrame.openForMultiCriteriaSearch();
     }//GEN-LAST:event_itmSearchCasesActionPerformed
 
     private void itmExpensesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_itmExpensesActionPerformed
-        openModuleFrame(new FrmExpenses(this, storageSession));
+        FrmExpenses expensesFrame = new FrmExpenses(this, storageSession);
+        openModuleFrame(expensesFrame);
+        expensesFrame.openForExpenseControl();
     }//GEN-LAST:event_itmExpensesActionPerformed
 
     private void itmScheduleActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_itmScheduleActionPerformed
@@ -658,11 +849,15 @@ public class FrmLegalSync extends javax.swing.JFrame {
     }//GEN-LAST:event_itmAttachmentsActionPerformed
 
     private void itmReportsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_itmReportsActionPerformed
-        openModuleFrame(new FrmReportsAudit(this, storageSession, FrmReportsAudit.ViewMode.REPORTS_ONLY));
+        FrmReportsAudit reportsFrame = new FrmReportsAudit(this, storageSession, 0);
+        openModuleFrame(reportsFrame);
+        reportsFrame.openCasesReportPreview();
     }//GEN-LAST:event_itmReportsActionPerformed
 
     private void itmAuditLogActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_itmAuditLogActionPerformed
-        openModuleFrame(new FrmReportsAudit(this, storageSession, FrmReportsAudit.ViewMode.AUDIT_ONLY));
+        FrmReportsAudit reportsFrame = new FrmReportsAudit(this, storageSession, 1);
+        openModuleFrame(reportsFrame);
+        reportsFrame.openAuditLogTab();
     }//GEN-LAST:event_itmAuditLogActionPerformed
 
     private void btnRefreshActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRefreshActionPerformed
@@ -698,8 +893,294 @@ public class FrmLegalSync extends javax.swing.JFrame {
         dispose();
     }
 
+    private void openMongoConfigurationDialog() {
+        if (DlgMongoConfig.showDialog(this)) {
+            User activeUser = service.getCurrentUser();
+            storageSession.initializeStorageBackend();
+            this.service = storageSession.getService();
+            if (activeUser != null) {
+                User reloaded = this.service.getAuthenticationService()
+                        .findUserByEmail(activeUser.getEmail());
+                this.service.setCurrentUser(
+                        reloaded != null && reloaded.isActive() ? reloaded : activeUser
+                );
+            }
+            refreshDashboard();
+            SwingTheme.showInfo(
+                    this,
+                    "Conexión MongoDB actualizada",
+                    "La configuración de MongoDB Atlas fue guardada y sincronizada con la sesión actual."
+            );
+        }
+    }
+
+    private void openRegisterNewClient() {
+        FrmClients clientsFrame = new FrmClients(this, storageSession);
+        openModuleFrame(clientsFrame);
+        clientsFrame.openForNewClient();
+    }
+
+    private void openUpdateDefendants() {
+        FrmClients clientsFrame = new FrmClients(this, storageSession);
+        openModuleFrame(clientsFrame);
+        clientsFrame.openForDefendantManagement();
+    }
+
+    private void openConsultDossier() {
+        FrmCases casesFrame = new FrmCases(this, storageSession, 1);
+        openModuleFrame(casesFrame);
+        casesFrame.openForDossierInspection();
+    }
+
+    private void openAssignLawyers() {
+        FrmCases casesFrame = new FrmCases(this, storageSession, 0);
+        openModuleFrame(casesFrame);
+        casesFrame.openForLawyerAssignment();
+    }
+
+    private void openAccountStatement() {
+        FrmExpenses expensesFrame = new FrmExpenses(this, storageSession);
+        openModuleFrame(expensesFrame);
+        expensesFrame.openForAccountStatement();
+    }
+
+    private void openGlobalBillingReport() {
+        FrmReportsAudit reportsFrame = new FrmReportsAudit(this, storageSession, 0);
+        openModuleFrame(reportsFrame);
+        reportsFrame.openGlobalBillingReportPreview();
+    }
+
+    private void openExportPdfReports() {
+        FrmReportsAudit reportsFrame = new FrmReportsAudit(this, storageSession, 0);
+        openModuleFrame(reportsFrame);
+        reportsFrame.openOfficialPdfExportTab();
+    }
+
+    private void showQuickGuideDialog() {
+        JDialog dialog = new JDialog(this, "Guía Rápida de Uso — LegalSync", true);
+        SwingTheme.applyWindowIcon(dialog);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBackground(SwingTheme.BG_MAIN);
+        root.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+
+        JPanel header = new JPanel(new BorderLayout(0, 4));
+        header.setBackground(SwingTheme.BG_HEADER);
+        header.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, SwingTheme.GOLD_ACCENT),
+                BorderFactory.createEmptyBorder(12, 14, 12, 14)
+        ));
+        JLabel lblTitle = new JLabel("Guía Rápida de Uso de LegalSync");
+        lblTitle.setFont(SwingTheme.FONT_TITLE);
+        lblTitle.setForeground(SwingTheme.GOLD_ACCENT);
+        JLabel lblSubtitle = new JLabel(
+                "Flujo operativo recomendado y matriz de permisos por rol (RBAC)"
+        );
+        lblSubtitle.setFont(SwingTheme.FONT_SMALL);
+        lblSubtitle.setForeground(SwingTheme.TEXT_SECONDARY);
+        header.add(lblTitle, BorderLayout.NORTH);
+        header.add(lblSubtitle, BorderLayout.CENTER);
+        root.add(header, BorderLayout.NORTH);
+
+        User current = service.getCurrentUser();
+        String activeRoleSummary = (current != null && current.getRole() != null)
+                ? current.getName() + " (" + current.getRole().getDisplayName() + ")\n"
+                  + "  Permisos activos: " + current.getRoleCapabilitiesSummary()
+                : "Sin usuario autenticado en sesión.";
+
+        String guideText = """
+                FLUJO OPERATIVO RECOMENDADO
+                1. Clientes y Demandados:
+                   • Registre al cliente verificando su cédula o RUC y actualice los datos de la contraparte (demandado) vinculada a cada proceso.
+                2. Expedientes Judiciales:
+                   • Cree el expediente asignando código de juicio, categoría legal, prioridad, estado procesal (ACTIVO o PASIVO) y uno o varios abogados responsables.
+                   • Utilice el Buscador Multicriterio para filtrar procesos y consultar su Ficha Integral (Dossier).
+                3. Operaciones del Caso:
+                   • Gastos y Estado de Cuenta: registre honorarios/gastos y pagos; el sistema recalcula automáticamente la deuda pendiente por expediente.
+                   • Agenda Cronológica: programe audiencias o plazos procesales y marque las diligencias completadas.
+                   • Documentos y Evidencias: vincule y verifique rutas locales de escritos, anexos y pruebas.
+                4. Reportes Oficiales y Auditoría:
+                   • Genere vistas previas y exporte reportes consolidados en CSV (UTF-8) o PDF oficial, y consulte la bitácora cronológica de auditoría.
+
+                ROLES Y PERMISOS DEL ESTUDIO (RBAC)
+                • Director Principal: acceso total al sistema, gestión de usuarios/roles y bitácora de auditoría.
+                • Socio: gestión operativa completa, emisión de disposiciones, reportes CSV/PDF y auditoría.
+                • Abogado Asociado / Abogado Junior: gestión de clientes, expedientes, asignación de abogados, agenda, gastos, adjuntos y reportes.
+                • Asistente Legal: apoyo operativo en clientes, expedientes, actualización de tareas, gastos, documentos/evidencias y exportación de reportes.
+                • Secretaria: perfil estricto de solo lectura para consulta de clientes, expedientes, estados de cuenta, agenda y exportación de reportes.
+
+                SESIÓN ACTUAL
+                •\s""" + activeRoleSummary;
+
+        JTextArea txtGuide = new JTextArea(guideText);
+        txtGuide.setEditable(false);
+        txtGuide.setLineWrap(true);
+        txtGuide.setWrapStyleWord(true);
+        txtGuide.setFont(SwingTheme.FONT_BODY);
+        txtGuide.setBackground(SwingTheme.BG_CARD);
+        txtGuide.setForeground(SwingTheme.TEXT_PRIMARY);
+        txtGuide.setCaretPosition(0);
+        txtGuide.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
+
+        JScrollPane scrollPane = new JScrollPane(txtGuide);
+        scrollPane.setBorder(BorderFactory.createLineBorder(SwingTheme.BORDER_SUBTLE, 1));
+        scrollPane.getViewport().setBackground(SwingTheme.BG_CARD);
+        scrollPane.setPreferredSize(new Dimension(650, 380));
+        root.add(scrollPane, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        footer.setOpaque(false);
+        JButton btnClose = SwingTheme.createPrimaryButton("Entendido");
+        btnClose.addActionListener(e -> dialog.dispose());
+        footer.add(btnClose);
+        root.add(footer, BorderLayout.SOUTH);
+
+        dialog.setContentPane(root);
+        dialog.getRootPane().setDefaultButton(btnClose);
+        dialog.getRootPane().registerKeyboardAction(
+                e -> dialog.dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW
+        );
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    private void showAboutDialog() {
+        JDialog dialog = new JDialog(this, "Acerca de LegalSync", true);
+        SwingTheme.applyWindowIcon(dialog);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        dialog.setResizable(false);
+
+        JPanel root = new JPanel(new BorderLayout(0, 14));
+        root.setBackground(SwingTheme.BG_MAIN);
+        root.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
+
+        Color brandBg = SwingTheme.getLogoBackgroundColor(storageSession.getBaseDirectory());
+        JPanel brandBanner = new JPanel(new BorderLayout(16, 0));
+        brandBanner.setBackground(brandBg);
+        brandBanner.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, SwingTheme.GOLD_ACCENT),
+                BorderFactory.createEmptyBorder(14, 16, 14, 16)
+        ));
+
+        ImageIcon logoIcon = SwingTheme.loadCroppedLogoIcon(storageSession.getBaseDirectory(), 96, 96);
+        JLabel lblLogo = new JLabel();
+        lblLogo.setHorizontalAlignment(SwingConstants.CENTER);
+        if (logoIcon != null) {
+            lblLogo.setIcon(logoIcon);
+        } else {
+            lblLogo.setText("TJA");
+            lblLogo.setFont(SwingTheme.FONT_BRAND);
+            lblLogo.setForeground(SwingTheme.GOLD_ACCENT);
+        }
+        brandBanner.add(lblLogo, BorderLayout.WEST);
+
+        JPanel titleBox = new JPanel(new GridBagLayout());
+        titleBox.setOpaque(false);
+        GridBagConstraints tgbc = new GridBagConstraints();
+        tgbc.gridx = 0;
+        tgbc.weightx = 1.0;
+        tgbc.fill = GridBagConstraints.HORIZONTAL;
+        tgbc.anchor = GridBagConstraints.WEST;
+
+        JLabel lblAppTitle = new JLabel("LegalSync — Versión 2.0");
+        lblAppTitle.setFont(SwingTheme.FONT_TITLE);
+        lblAppTitle.setForeground(SwingTheme.GOLD_ACCENT);
+        tgbc.gridy = 0;
+        tgbc.insets = new Insets(0, 0, 4, 0);
+        titleBox.add(lblAppTitle, tgbc);
+
+        JLabel lblAppDesc = new JLabel("Sistema Integral de Gestión de Expedientes Judiciales, Facturación y Agenda");
+        lblAppDesc.setFont(SwingTheme.FONT_BODY);
+        lblAppDesc.setForeground(SwingTheme.TEXT_PRIMARY);
+        tgbc.gridy = 1;
+        tgbc.insets = new Insets(0, 0, 4, 0);
+        titleBox.add(lblAppDesc, tgbc);
+
+        JLabel lblFirm = new JLabel("Estudio Jurídico Torres Jiménez & Asociados");
+        lblFirm.setFont(SwingTheme.FONT_BOLD);
+        lblFirm.setForeground(SwingTheme.TEXT_SECONDARY);
+        tgbc.gridy = 2;
+        tgbc.insets = new Insets(0, 0, 0, 0);
+        titleBox.add(lblFirm, tgbc);
+
+        brandBanner.add(titleBox, BorderLayout.CENTER);
+        root.add(brandBanner, BorderLayout.NORTH);
+
+        JPanel infoCard = new JPanel(new GridBagLayout());
+        infoCard.setBackground(SwingTheme.BG_CARD);
+        infoCard.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(SwingTheme.BORDER_SUBTLE, 1),
+                BorderFactory.createEmptyBorder(14, 16, 14, 16)
+        ));
+
+        addAboutDetailRow(infoCard, 0, "Organización cliente:",
+                "Estudio Jurídico Torres Jiménez & Asociados");
+        addAboutDetailRow(infoCard, 1, "Universidad:",
+                "Universidad de las Fuerzas Armadas ESPE");
+        addAboutDetailRow(infoCard, 2, "Asignatura:",
+                "Programación Orientada a Objetos (NRC 36862)");
+        addAboutDetailRow(infoCard, 3, "Equipo ESPE (CodeLex):",
+                "Torres Ostin · Ulcuango Josselyn · Unda Mateo · Velez Yandry");
+        addAboutDetailRow(infoCard, 4, "Arquitectura y entorno:",
+                "Java SE 24 · Java Swing (Palette A) · Apache NetBeans Ant · MongoDB Atlas");
+        addAboutDetailRow(infoCard, 5, "Estado de conexión:",
+                storageSession.getStatusDetail());
+
+        root.add(infoCard, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        footer.setOpaque(false);
+        JButton btnClose = SwingTheme.createPrimaryButton("Cerrar");
+        btnClose.addActionListener(e -> dialog.dispose());
+        footer.add(btnClose);
+        root.add(footer, BorderLayout.SOUTH);
+
+        dialog.setContentPane(root);
+        dialog.getRootPane().setDefaultButton(btnClose);
+        dialog.getRootPane().registerKeyboardAction(
+                e -> dialog.dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW
+        );
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    private static void addAboutDetailRow(JPanel container, int row, String label, String value) {
+        GridBagConstraints gbcKey = new GridBagConstraints();
+        gbcKey.gridx = 0;
+        gbcKey.gridy = row;
+        gbcKey.anchor = GridBagConstraints.NORTHWEST;
+        gbcKey.insets = new Insets(5, 2, 5, 14);
+        JLabel lblKey = new JLabel(label);
+        lblKey.setFont(SwingTheme.FONT_BOLD);
+        lblKey.setForeground(SwingTheme.GOLD_ACCENT);
+        container.add(lblKey, gbcKey);
+
+        GridBagConstraints gbcVal = new GridBagConstraints();
+        gbcVal.gridx = 1;
+        gbcVal.gridy = row;
+        gbcVal.weightx = 1.0;
+        gbcVal.fill = GridBagConstraints.HORIZONTAL;
+        gbcVal.anchor = GridBagConstraints.NORTHWEST;
+        gbcVal.insets = new Insets(5, 0, 5, 2);
+        String safeValue = (value != null ? value : "N/A")
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;");
+        JLabel lblVal = new JLabel("<html><div style='width:380px;'>" + safeValue + "</div></html>");
+        lblVal.setFont(SwingTheme.FONT_BODY);
+        lblVal.setForeground(SwingTheme.TEXT_PRIMARY);
+        container.add(lblVal, gbcVal);
+    }
+
     private void confirmExitApplication() {
-        if (SwingTheme.confirm(this, "Salir de LegalSync",
+        if (SwingTheme.confirm(this, "Salir del Sistema",
                 "¿Desea cerrar la aplicación LegalSync?")) {
             try {
                 service.logout();
