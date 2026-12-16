@@ -7,7 +7,7 @@ import java.util.List;
  * calendars, audit trails, user directories, and itemized client debt ledgers
  * (SRS INT-001, NFR-001).
  *
- * @author CodeLex Team, ESPE
+ * @author Josselyn Ulcuango, CodeLex, ESPE
  */
 public final class ConsoleTableFormatter {
 
