@@ -1,46 +1,21 @@
-﻿# LegalSync — Legal Case Management System (CodeLex)
+﻿# LegalSync — Source Code (`06Code/LegalSync/LegalSync`)
 
-Desktop legal case management system developed in Java Swing with MongoDB Atlas cloud persistence for **Torres Jiménez & Asociados Law Firm**.
+Java SE 24 desktop application built with Apache NetBeans Ant (`build.xml`) and Java Swing + MongoDB Atlas.
 
-LegalSync centralizes client records, judicial cases, deadlines, documents/evidences, billing and expenses, role-based access control (RBAC), audit logging, and official PDF/CSV reporting in a single desktop application.
+## Package Structure (`ec.edu.espe.legalsync`)
 
-## Team — CodeLex
+- `exception`: `LegalSyncException` hierarchy (`AuthenticationException`, `EntityNotFoundException`, `PersistenceException`, `UnauthorizedActionException`, `ValidationException`).
+- `model`: Domain entities (`CaseFile`, `CaseFileData`, `Client`, `Defendant`, `Deadline`, `Document`, `Evidence`, `Expense`, `AuditEntry`, `User`, `Lawyer`, `LegalAssistant`, `Secretary`, `Permissible`, enums).
+- `service`: Controller / service layer (`LegalSyncService` facade, `AuthenticationService`, `ClientService`, `CaseService`, `ReportService`, `AuditService`, `SearchEngine`).
+- `utils`: `MongoFileManager` (12 collections), `MongoRepository<T>`, `MongoConnectionManager`, `JsonFileManager`, `JsonRepository<T>`, `CsvReportGenerator`, `PdfReportExporter`, `InputValidator`, `PasswordEncryptor`.
+- `view`: 15 Swing screens (`LegalSyncSplashScreen` main class, `DlgMongoConfig`, `FrmLogin`, `FrmLegalSync`, `FrmUsers`, `FrmClients`, `FrmCases`, `FrmExpenses`, `FrmSchedule`, `FrmAttachments`, `FrmReportsAudit`, `SwingTheme`, `ExportDialogs`, `GuiStorageSession`).
 
-- **Torres Ostin**
-- **Ulcuango Josselyn**
-- **Unda Mateo**
-- **Velez Yandry**
+## Configuration & Running
 
-**Course:** Object Oriented Programming  
-**NRC:** 36862  
-**Institution:** Universidad de las Fuerzas Armadas ESPE
+1. Copy `06Code/LegalSync/LegalSync/config/mongo.properties.example` to `06Code/LegalSync/LegalSync/config/mongo.properties` and set your MongoDB Atlas `mongodb.uri` (never commit `mongo.properties`).
+2. Or launch the app and configure MongoDB Atlas directly through `DlgMongoConfig` (saved in `~/.legalsync/mongo.properties`).
+3. Run `ec.edu.espe.legalsync.view.LegalSyncSplashScreen` from NetBeans or `dist/LegalSync.jar`.
 
-## Key Features
+## Unit Tests (`test/`)
 
-- **Cloud Persistence (MongoDB Atlas):** Real-time synchronized startup splash screen enforcing cloud connectivity before login.
-- **Security & RBAC:** SHA-256 password hashing, login attempt lockout, role-based permissions (`Director`, `Lawyer`, `Secretary`, `LegalAssistant`), and full audit trail (`AuditService`).
-- **Case & Client Management:** End-to-end CRUD for clients, defendants, judicial cases, deadlines/hearings calendar, and linked case evidences.
-- **Billing & Expense Tracking:** Per-case fee/expense tracking, payment status summaries, and account statements.
-- **Official Reports & Exports:** Native Windows file dialogs (`FileDialog`), pure-Java PDF 1.4 generation, and UTF-8 BOM CSV exports with CSV Injection protection.
-
-## Architecture
-
-The project lives in `06Code/LegalSync/LegalSync` and follows a 5-package layered architecture under `ec.edu.espe.legalsync`:
-
-- `exception` — Custom domain, validation, authentication, authorization, and persistence exceptions.
-- `model` — Domain entities (`CaseFile`, `Client`, `Defendant`, `Deadline`, `Document`, `Evidence`, `Expense`, `User`, roles, enums).
-- `service` — Business logic (`AuthenticationService`, `CaseService`, `ClientService`, `ReportService`, `AuditService`, `SearchEngine`, `LegalSyncService`).
-- `utils` — MongoDB Atlas/JSON repositories, input validators, SHA-256 encryptor, PDF 1.4 and CSV exporters.
-- `view` — Java Swing desktop UI (10 Matisse forms, custom dark/gold theme, animated splash screen, native save/open dialogs).
-
-## Requirements & Setup
-
-- **JDK:** Java 24
-- **IDE / Build Tool:** Apache NetBeans / Apache Ant
-- **Database:** MongoDB Atlas cluster
-
-### Local Configuration
-
-1. Copy the template configuration file:
-   ```text
-   06Code/LegalSync/LegalSync/config/mongo.properties.example
+Run the 12 JUnit 4 test suites (62 tests) from NetBeans (`Test Project`) or with JUnit 4 (`junit-4.13.2.jar`) against `build/test/classes`.

@@ -8,11 +8,15 @@ import ec.edu.espe.legalsync.model.Permissible;
 import ec.edu.espe.legalsync.model.User;
 import ec.edu.espe.legalsync.service.LegalSyncService;
 import ec.edu.espe.legalsync.utils.ConsoleInputValidator;
+import java.awt.FlowLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.GroupLayout;
+import javax.swing.JButton;
+import javax.swing.JPanel;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 
@@ -34,6 +38,7 @@ public class FrmSchedule extends javax.swing.JFrame {
     private List<CaseFile> indexedCases = new ArrayList<>();
     private Deadline selectedDeadline = null;
     private boolean canWrite = false;
+    private JButton btnDeleteDeadline;
 
     public FrmSchedule() {
         this(null, new GuiStorageSession());
@@ -50,6 +55,7 @@ public class FrmSchedule extends javax.swing.JFrame {
     }
 
     private void configureForm() {
+        setupScheduleDeleteAction();
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
 
@@ -58,6 +64,7 @@ public class FrmSchedule extends javax.swing.JFrame {
         SwingTheme.styleSecondaryButton(btnBackToMenu);
         SwingTheme.styleSecondaryButton(btnUpdateDeadline);
         SwingTheme.styleSecondaryButton(btnClearForm);
+        SwingTheme.styleDangerButton(btnDeleteDeadline);
         SwingTheme.styleSecondaryButton(btnPickDate);
         lblHeaderTitle.setForeground(SwingTheme.TEXT_PRIMARY);
 
@@ -111,6 +118,7 @@ public class FrmSchedule extends javax.swing.JFrame {
         btnAddDeadline.setEnabled(canIssue);
         btnUpdateDeadline.setEnabled(false);
         btnCompleteDeadline.setEnabled(false);
+        btnDeleteDeadline.setEnabled(false);
         SwingTheme.configureDatePickerField(txtTargetDate, btnPickDate, canPickDate);
 
         tblSchedule.getSelectionModel().addListSelectionListener(e -> {
@@ -128,10 +136,52 @@ public class FrmSchedule extends javax.swing.JFrame {
         });
     }
 
+    private void setupScheduleDeleteAction() {
+        btnDeleteDeadline = new JButton("Eliminar Evento");
+        btnDeleteDeadline.setToolTipText("Eliminar la audiencia o tarea seleccionada");
+        btnDeleteDeadline.addActionListener(e -> deleteSelectedDeadline());
+
+        JPanel wrapper = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0)) {
+            @Override
+            public int getBaseline(int width, int height) {
+                return btnClearForm.getBaseline(width, height);
+            }
+        };
+        wrapper.setOpaque(false);
+        if (pnlScheduleForm.getLayout() instanceof GroupLayout groupLayout) {
+            groupLayout.replace(btnClearForm, wrapper);
+        }
+        wrapper.add(btnClearForm);
+        wrapper.add(btnDeleteDeadline);
+    }
+
+    private void deleteSelectedDeadline() {
+        if (selectedDeadline == null) {
+            SwingTheme.showValidationWarning(this, "Seleccione un evento en la tabla para eliminarlo.");
+            return;
+        }
+        if (!SwingTheme.confirm(this, "Eliminar Evento",
+                "¿Está seguro de eliminar el evento #" + selectedDeadline.getDeadlineId()
+                + " (" + selectedDeadline.getDescription() + ")?")) {
+            return;
+        }
+        try {
+            int deletedId = selectedDeadline.getDeadlineId();
+            service.deleteDeadline(selectedDeadline.getCaseId(), deletedId);
+            clearForm();
+            populateScheduleTable();
+            SwingTheme.showInfo(this, "Evento eliminado",
+                    "El evento #" + deletedId + " fue eliminado de la agenda.");
+        } catch (LegalSyncException ex) {
+            SwingTheme.showError(this, ex);
+        }
+    }
+
     private void syncSelectionButtons() {
         boolean hasSelection = selectedDeadline != null && tblSchedule.getSelectedRow() >= 0;
         btnUpdateDeadline.setEnabled(canWrite && hasSelection);
         btnCompleteDeadline.setEnabled(canWrite && hasSelection && !selectedDeadline.isCompleted());
+        btnDeleteDeadline.setEnabled(canWrite && hasSelection);
     }
 
     private void loadSelectedDeadlineFromTable() {

@@ -1,0 +1,80 @@
+@startuml LegalSync_UseCaseDiagram_v2.0
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Staff User" as StaffUser <<abstract>>
+actor "Operational Staff" as OpStaff <<abstract>>
+actor "Secretary" as Secretary
+actor "Legal Assistant" as Assistant
+actor "Lawyer" as Lawyer <<abstract>>
+actor "Junior Lawyer" as Junior
+actor "Associate Lawyer" as Associate
+actor "Partner" as Partner
+actor "Principal Director" as Director
+actor "MongoDB Atlas" as Mongo <<System>>
+
+StaffUser <|-- Secretary
+StaffUser <|-- OpStaff
+OpStaff <|-- Assistant
+OpStaff <|-- Lawyer
+Lawyer <|-- Junior
+Lawyer <|-- Associate
+Lawyer <|-- Partner
+Lawyer <|-- Director
+
+rectangle "LegalSync — Estudio Jurídico Torres Jiménez & Asociados" {
+  usecase "UC01: Configure MongoDB Atlas Connection" as UC01
+  usecase "UC02: Log In & Validate Profile" as UC02
+  usecase "UC03: Log Out" as UC03
+  usecase "UC04: Change Personal Password" as UC04
+  usecase "UC05: Consult Clients, Cases, Schedule & Debts" as UC05
+  usecase "UC06: Search Cases by Multi-Criteria" as UC06
+  usecase "UC07: Export Official Reports (CSV / PDF)" as UC07
+  usecase "UC08: Manage Clients & Defendants (CRUD)" as UC08
+  usecase "UC09: Manage Judicial Case Files (CRUD)" as UC09
+  usecase "UC10: Assign Lawyers to Case File" as UC10
+  usecase "UC11: Manage Case Expenses & Client Debts (CRUD)" as UC11
+  usecase "UC12: Update, Complete & Delete Pending Tasks" as UC12
+  usecase "UC13: Manage Documents & Evidences (CRUD)" as UC13
+  usecase "UC14: Issue Procedural Dispositions & Schedule Hearings" as UC14
+  usecase "UC15: View Audit Log" as UC15
+  usecase "UC16: Record Audit Entry" as UC16
+  usecase "UC17: Manage Users & Roles" as UC17
+}
+
+StaffUser -- UC01
+StaffUser -- UC02
+StaffUser -- UC03
+StaffUser -- UC04
+StaffUser -- UC05
+StaffUser -- UC07
+
+UC06 ..> UC05 : <<extend>>
+UC04 ..> UC16 : <<include>>
+UC07 ..> UC16 : <<include>>
+
+OpStaff -- UC08
+OpStaff -- UC09
+OpStaff -- UC11
+OpStaff -- UC12
+OpStaff -- UC13
+
+UC09 ..> UC10 : <<include>>
+UC08 ..> UC16 : <<include>>
+UC09 ..> UC16 : <<include>>
+UC11 ..> UC16 : <<include>>
+UC12 ..> UC16 : <<include>>
+UC13 ..> UC16 : <<include>>
+
+Lawyer -- UC14
+UC14 ..> UC16 : <<include>>
+
+Partner -- UC15
+Director -- UC15
+Director -- UC17
+UC17 ..> UC16 : <<include>>
+
+UC01 -- Mongo
+UC16 -- Mongo
+@enduml

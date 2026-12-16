@@ -5,6 +5,7 @@ import ec.edu.espe.legalsync.exception.PersistenceException;
 import ec.edu.espe.legalsync.exception.ValidationException;
 import ec.edu.espe.legalsync.model.AuditEntry;
 import ec.edu.espe.legalsync.model.CaseFile;
+import ec.edu.espe.legalsync.model.CaseFileData;
 import ec.edu.espe.legalsync.model.CaseStatus;
 import ec.edu.espe.legalsync.model.Client;
 import ec.edu.espe.legalsync.model.Deadline;
@@ -189,6 +190,18 @@ public class LegalSyncService {
                 client, defendant, lawyers);
     }
 
+    public CaseFile registerCaseFile(int caseId, CaseFileData data) throws LegalSyncException {
+        return caseService.registerCaseFile(caseId, data);
+    }
+
+    public CaseFile updateCase(int caseId, CaseFileData data) throws LegalSyncException {
+        return caseService.updateCase(caseId, data);
+    }
+
+    public boolean deleteCase(int caseId) throws LegalSyncException {
+        return caseService.deleteCase(caseId);
+    }
+
     public CaseFile updateCase(int caseId, String docketNumber, String title, String processClass,
             LegalCategory category, Priority priority, CaseStatus status, String judicialUnit,
             LocalDate openingDate, Client client, List<Lawyer> assignedLawyers,
@@ -241,6 +254,15 @@ public class LegalSyncService {
         return caseService.markExpenseAsPaid(caseId, expenseId);
     }
 
+    public Expense updateExpense(int caseId, int expenseId, String description, double amount,
+            LocalDate expenseDate, boolean paid) throws LegalSyncException {
+        return caseService.updateExpense(caseId, expenseId, description, amount, expenseDate, paid);
+    }
+
+    public boolean deleteExpense(int caseId, int expenseId) throws LegalSyncException {
+        return caseService.deleteExpense(caseId, expenseId);
+    }
+
     public Deadline addDeadlineToCase(int caseId, String description, String disposition, String type,
             String targetDate, String assignedUser) throws LegalSyncException {
         String normalizedType = "JUDICIAL_TASK".equalsIgnoreCase(type) ? "TASK" : type;
@@ -251,6 +273,10 @@ public class LegalSyncService {
 
     public Deadline completeDeadlineTask(int caseId, int deadlineId) throws LegalSyncException {
         return caseService.completeDeadline(caseId, deadlineId);
+    }
+
+    public boolean deleteDeadline(int caseId, int deadlineId) throws LegalSyncException {
+        return caseService.deleteDeadline(caseId, deadlineId);
     }
 
     public List<Deadline> getAllScheduleDeadlines() {
@@ -267,6 +293,14 @@ public class LegalSyncService {
             String collectionDate) throws LegalSyncException {
         return caseService.attachEvidence(caseId, description, type, filePath,
                 ConsoleInputValidator.parseDateStrict(collectionDate));
+    }
+
+    public boolean deleteDocument(int caseId, int documentId) throws LegalSyncException {
+        return caseService.deleteDocument(caseId, documentId);
+    }
+
+    public boolean deleteEvidence(int caseId, int evidenceId) throws LegalSyncException {
+        return caseService.deleteEvidence(caseId, evidenceId);
     }
 
     public boolean exportAllReportsToCsv() throws LegalSyncException {

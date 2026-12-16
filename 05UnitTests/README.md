@@ -1,21 +1,4 @@
-﻿# CodeLex-commits-T1-OOP-LegalSync-
+﻿# Unit Tests — Historical Snapshot & Active Suite
 
-We are "CodeLex" and We are going to do a Legal Case Management System for law firms.
-
-Team CodeLex LegalSync
-
-Our project will help the law firm to improve daily administration and case traceability by replacing manual spreadsheets that cause bottlenecks and delays. Currently, the lack of an active alert system creates a high risk of missing mandatory judicial deadlines, and operational fragmentation makes it difficult to link trial data with its respective evidence. Our project aims to solve this issue by developing a centralized digital hub that brings together client details, defendant records, and real-time case statuses. It includes a robust document management module, an automated calendar system that sends proactive push notifications to lawyers' mobile devices, and a global search engine to ensure timely submissions and organize legal documentation.
-
-Members:
-
--Torres Ostin
-
--Ulcuango Josselyn
-
--Unda Mateo
-
--Velez Yandry
-
-Course name: Object Oriented Programming
-
-NRC: 36862
+- **Legacy Unit 1 Snapshot (`05UnitTests/LegalSync/`):** Preserved for historical traceability of the Unit 1 console prototype and `UnitTest.pdf`.
+- **Active Unit 2 JUnit 4 Suite (`06Code/LegalSync/LegalSync/test/`):** Contains **12 complete JUnit 4 test suites (62 tests)** covering models, RBAC permissions, login lockout security, CRUD for clients/cases/expenses/deadlines/documents/evidences, multi-criteria search, input validation, SHA-256 encryption, JSON/CSV persistence, PDF 1.4 export, and MongoDB Atlas 12-collection mapping (`100% passing`).

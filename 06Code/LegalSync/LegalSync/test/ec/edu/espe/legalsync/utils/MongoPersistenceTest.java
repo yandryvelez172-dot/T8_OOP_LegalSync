@@ -38,7 +38,7 @@ import static org.junit.Assert.*;
 
 /**
  * Unit tests for MongoDB Atlas configuration resolution, BSON/Gson entity
- * mapping (polymorphic User, CaseFile with 10-collection entities, java.time),
+ * mapping (polymorphic User, CaseFile with 12-collection entities, java.time),
  * and conditional live Atlas ping/collection verification.
  *
  * @author CodeLex Team, ESPE
@@ -273,10 +273,12 @@ public class MongoPersistenceTest {
     }
 
     @Test
-    public void testAllTenCollectionNamesDeclared() {
-        assertEquals(10, MongoFileManager.ALL_COLLECTION_NAMES.size());
+    public void testAllTwelveCollectionNamesDeclared() {
+        assertEquals(12, MongoFileManager.ALL_COLLECTION_NAMES.size());
         assertTrue(MongoFileManager.ALL_COLLECTION_NAMES.contains("users"));
         assertTrue(MongoFileManager.ALL_COLLECTION_NAMES.contains("lawyers"));
+        assertTrue(MongoFileManager.ALL_COLLECTION_NAMES.contains("legal_assistants"));
+        assertTrue(MongoFileManager.ALL_COLLECTION_NAMES.contains("secretaries"));
         assertTrue(MongoFileManager.ALL_COLLECTION_NAMES.contains("clients"));
         assertTrue(MongoFileManager.ALL_COLLECTION_NAMES.contains("defendants"));
         assertTrue(MongoFileManager.ALL_COLLECTION_NAMES.contains("cases"));
@@ -288,7 +290,7 @@ public class MongoPersistenceTest {
     }
 
     @Test
-    public void testLiveAtlasConnectionAndTenCollectionsWhenConfigured() throws PersistenceException {
+    public void testLiveAtlasConnectionAndTwelveCollectionsWhenConfigured() throws PersistenceException {
         Path projectDir = Path.of("");
         Assume.assumeTrue("MongoDB Atlas no configurado; omitiendo prueba de integración en vivo.",
                 MongoConnectionManager.isConfigured(projectDir));
@@ -297,7 +299,7 @@ public class MongoPersistenceTest {
             assertTrue(mongo.getConnectionManager().ping());
             mongo.initializeStorage();
             Map<String, Long> counts = mongo.getCollectionDocumentCounts();
-            assertEquals(10, counts.size());
+            assertEquals(12, counts.size());
             for (String col : MongoFileManager.ALL_COLLECTION_NAMES) {
                 assertTrue("La colección '" + col + "' debe tener al menos 1 documento.",
                         counts.getOrDefault(col, 0L) > 0L);

@@ -1,0 +1,247 @@
+@startuml LegalSync_ClassDiagram_v2.0
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "ec.edu.espe.legalsync.view" {
+  class LegalSyncSplashScreen
+  class FrmLogin
+  class FrmLegalSync
+  class FrmUsers
+  class FrmClients
+  class FrmCases
+  class FrmExpenses
+  class FrmSchedule
+  class FrmAttachments
+  class FrmReportsAudit
+  class DlgMongoConfig
+  class GuiStorageSession
+  class SwingTheme
+  class ExportDialogs
+}
+
+package "ec.edu.espe.legalsync.service <<MVC Controller>>" {
+  class LegalSyncService {
+    +registerCaseFile(caseId: int, data: CaseFileData): CaseFile
+    +updateCase(caseId: int, data: CaseFileData): CaseFile
+    +deleteCase(caseId: int): boolean
+    +updateExpense(...): Expense
+    +deleteExpense(caseId: int, expenseId: int): boolean
+    +deleteDeadline(caseId: int, deadlineId: int): boolean
+    +deleteDocument(caseId: int, docId: int): boolean
+    +deleteEvidence(caseId: int, evId: int): boolean
+  }
+  class AuditService
+  class AuthenticationService
+  class ClientService
+  class CaseService
+  class ReportService
+  class SearchEngine
+}
+
+package "ec.edu.espe.legalsync.model" {
+  interface Permissible {
+    +hasPermission(permission: String): boolean
+    +getRole(): Role
+    +getAllowedMenuOptions(): List<Integer>
+    +getRoleCapabilitiesSummary(): String
+  }
+  abstract class User {
+    -userId: int
+    -name: String
+    -email: String
+    -password: String
+    -role: Role
+    -active: boolean
+    -authenticated: boolean
+    +login(email: String, password: String): boolean
+    +logout(): void
+    +changePassword(oldPass: String, newPass: String): boolean
+  }
+  class Lawyer {
+    -position: String
+    -licenseNumber: String
+    +isDirector(): boolean
+    +assignUserRole(target: User, role: Role): boolean
+    +restrictUserAccess(target: User): void
+  }
+  class LegalAssistant {
+    -judicialUnit: String
+    +updateCaseData(cf: CaseFile): boolean
+  }
+  class Secretary {
+    -officeArea: String
+    +viewCaseStatus(cf: CaseFile): String
+    +viewCaseExpenses(cf: CaseFile): List<Expense>
+  }
+  class CaseFile {
+    -caseId: int
+    -docketNumber: String
+    -title: String
+    -processClass: String
+    -category: LegalCategory
+    -priority: Priority
+    -status: CaseStatus
+    -judicialUnit: String
+    -openingDate: LocalDate
+    -client: Client
+    -defendant: Defendant
+    -assignedLawyer: Lawyer
+    -assignedLawyers: List<Lawyer>
+    +validate(): void
+    +calculateTotalBilled(): double
+    +calculateTotalDebt(): double
+    +isPaidInFull(): boolean
+    +removeExpense(id: int): boolean
+    +removeDeadline(id: int): boolean
+    +removeDocument(id: int): boolean
+    +removeEvidence(id: int): boolean
+  }
+  class CaseFileData <<record>>
+  class Client {
+    -clientId: int
+    -idNumber: String
+    -name: String
+    -phone: String
+    -email: String
+    -address: String
+    +validate(): void
+  }
+  class Defendant {
+    -defendantId: int
+    -idNumber: String
+    -name: String
+    -contactInfo: String
+    -address: String
+    +validate(): void
+  }
+  class Deadline {
+    -deadlineId: int
+    -caseId: int
+    -description: String
+    -disposition: String
+    -type: DeadlineType
+    -targetDate: LocalDate
+    -assignedUser: String
+    -completed: boolean
+    +calculateRemainingDays(): int
+    +markCompleted(): void
+  }
+  class Expense {
+    -expenseId: int
+    -caseId: int
+    -description: String
+    -amount: double
+    -expenseDate: LocalDate
+    -paid: boolean
+    +markAsPaid(): void
+  }
+  class Document {
+    -documentId: int
+    -name: String
+    -type: String
+    -filePath: String
+    -uploadDate: LocalDate
+  }
+  class Evidence {
+    -evidenceId: int
+    -description: String
+    -type: String
+    -filePath: String
+    -collectionDate: LocalDate
+  }
+  class AuditEntry {
+    -dateTime: LocalDateTime
+    -userEmail: String
+    -role: Role
+    -action: String
+    -docketNumber: String
+  }
+  enum Role {
+    DIRECTOR
+    PARTNER
+    ASSOCIATE_LAWYER
+    JUNIOR_LAWYER
+    LEGAL_ASSISTANT
+    SECRETARY
+  }
+  enum CaseStatus {
+    ACTIVE
+    PASSIVE
+    IN_PROGRESS
+    SUSPENDED
+    CLOSED
+  }
+  enum LegalCategory {
+    CRIMINAL
+    FAMILY
+    CIVIL
+    LABOR
+    TRANSIT
+  }
+  enum Priority {
+    HIGH
+    MEDIUM
+    LOW
+  }
+  enum DeadlineType {
+    HEARING
+    FILING
+    TASK
+  }
+}
+
+package "ec.edu.espe.legalsync.utils" {
+  interface LegalSyncStorage
+  interface "DataPersistence<T>" as DataPersistence
+  interface ReportExporter
+  class JsonFileManager
+  class MongoFileManager
+  class "JsonRepository<T>" as JsonRepository
+  class "MongoRepository<T>" as MongoRepository
+  class MongoConnectionManager
+  class CsvReportGenerator
+  class PdfReportExporter
+  class InputValidator
+  class PasswordEncryptor
+}
+
+package "ec.edu.espe.legalsync.exception" {
+  class LegalSyncException
+  class ValidationException
+  class AuthenticationException
+  class EntityNotFoundException
+  class UnauthorizedActionException
+  class PersistenceException
+}
+
+LegalSyncService *-- AuditService
+LegalSyncService *-- AuthenticationService
+LegalSyncService *-- ClientService
+LegalSyncService *-- CaseService
+LegalSyncService *-- ReportService
+LegalSyncService *-- SearchEngine
+
+User ..|> Permissible
+User <|-- Lawyer
+User <|-- LegalAssistant
+User <|-- Secretary
+CaseFile o-- Client
+CaseFile o-- Defendant
+CaseFile o-- Lawyer
+CaseFile *-- Deadline
+CaseFile *-- Document
+CaseFile *-- Evidence
+CaseFile *-- Expense
+
+JsonFileManager ..|> LegalSyncStorage
+MongoFileManager ..|> LegalSyncStorage
+JsonRepository ..|> DataPersistence
+MongoRepository ..|> DataPersistence
+CsvReportGenerator ..|> ReportExporter
+
+LegalSyncException <|-- ValidationException
+LegalSyncException <|-- AuthenticationException
+LegalSyncException <|-- EntityNotFoundException
+LegalSyncException <|-- UnauthorizedActionException
+LegalSyncException <|-- PersistenceException
+@enduml

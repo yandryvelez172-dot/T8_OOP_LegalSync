@@ -102,12 +102,18 @@ public class FrmLogin extends javax.swing.JFrame {
             SwingTheme.updateConnectionBadge(lblConnectionBadge, false, "Conectando...", "Conectando con MongoDB Atlas...");
         }
 
+        setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                stopLockoutTimer();
-                if (storageSession != null) {
-                    storageSession.close();
+                if (SwingTheme.confirm(FrmLogin.this, "Salir del Sistema",
+                        "¿Desea cerrar la aplicación LegalSync?")) {
+                    stopLockoutTimer();
+                    if (storageSession != null) {
+                        storageSession.close();
+                    }
+                    dispose();
+                    System.exit(0);
                 }
             }
         });

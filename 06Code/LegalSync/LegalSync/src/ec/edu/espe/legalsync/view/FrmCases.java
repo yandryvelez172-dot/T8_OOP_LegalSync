@@ -2,6 +2,7 @@ package ec.edu.espe.legalsync.view;
 
 import ec.edu.espe.legalsync.exception.LegalSyncException;
 import ec.edu.espe.legalsync.model.CaseFile;
+import ec.edu.espe.legalsync.model.CaseFileData;
 import ec.edu.espe.legalsync.model.CaseStatus;
 import ec.edu.espe.legalsync.model.Client;
 import ec.edu.espe.legalsync.model.Deadline;
@@ -16,6 +17,7 @@ import ec.edu.espe.legalsync.model.Priority;
 import ec.edu.espe.legalsync.model.User;
 import ec.edu.espe.legalsync.service.LegalSyncService;
 import ec.edu.espe.legalsync.utils.ConsoleInputValidator;
+import ec.edu.espe.legalsync.utils.InputValidator;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -64,6 +66,7 @@ public class FrmCases extends javax.swing.JFrame {
     private List<Lawyer> selectedLawyers = new ArrayList<>();
     private JTextField txtSelectedLawyers;
     private JButton btnSelectLawyers;
+    private JButton btnDeleteCase;
     private JPanel pnlLawyerSelector;
     private CaseFile currentDossierCase = null;
     private boolean canWrite = false;
@@ -85,6 +88,7 @@ public class FrmCases extends javax.swing.JFrame {
 
     private void configureForm(int initialTab) {
         setupMultiLawyerSelector();
+        setupCaseDeleteAction();
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
 
@@ -95,6 +99,7 @@ public class FrmCases extends javax.swing.JFrame {
         SwingTheme.styleSecondaryButton(btnBackToMenu);
         SwingTheme.styleSecondaryButton(btnUpdateStatus);
         SwingTheme.styleSecondaryButton(btnClearCaseForm);
+        SwingTheme.styleDangerButton(btnDeleteCase);
         SwingTheme.styleSecondaryButton(btnInspectFromList);
         SwingTheme.styleSecondaryButton(btnExportCasePdf);
         SwingTheme.styleSecondaryButton(btnPickOpeningDate);
@@ -180,6 +185,7 @@ public class FrmCases extends javax.swing.JFrame {
         btnRegisterCase.setEnabled(canWrite);
         btnSelectLawyers.setEnabled(canWrite);
         btnUpdateStatus.setEnabled(false);
+        btnDeleteCase.setEnabled(false);
         btnInspectFromList.setEnabled(false);
         btnExportCasePdf.setEnabled(false);
         btnExportDossierPdf.setEnabled(false);
@@ -206,6 +212,7 @@ public class FrmCases extends javax.swing.JFrame {
     private void syncCaseSelectionActions() {
         boolean hasSelection = tblAllCases.getSelectedRow() >= 0;
         btnUpdateStatus.setEnabled(canWrite && hasSelection);
+        btnDeleteCase.setEnabled(canWrite && hasSelection);
         btnInspectFromList.setEnabled(hasSelection);
         btnExportCasePdf.setEnabled(canExport && hasSelection);
     }
@@ -330,6 +337,48 @@ public class FrmCases extends javax.swing.JFrame {
         }
         syncCaseSelectionActions();
         applyMultiCriteriaSearch();
+    }
+
+    private void setupCaseDeleteAction() {
+        btnDeleteCase = new JButton("Eliminar Expediente");
+        btnDeleteCase.setToolTipText("Eliminar el expediente seleccionado");
+        btnDeleteCase.addActionListener(e -> deleteSelectedCase());
+
+        JPanel wrapper = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0)) {
+            @Override
+            public int getBaseline(int width, int height) {
+                return btnClearCaseForm.getBaseline(width, height);
+            }
+        };
+        wrapper.setOpaque(false);
+        if (pnlCaseForm.getLayout() instanceof GroupLayout groupLayout) {
+            groupLayout.replace(btnClearCaseForm, wrapper);
+        }
+        wrapper.add(btnClearCaseForm);
+        wrapper.add(btnDeleteCase);
+    }
+
+    private void deleteSelectedCase() {
+        CaseFile target = getSelectedCaseFromAllCasesTable();
+        if (target == null) {
+            SwingTheme.showValidationWarning(this,
+                    "Seleccione un expediente en la tabla inferior para eliminarlo.");
+            return;
+        }
+        if (!SwingTheme.confirm(this, "Eliminar Expediente",
+                "¿Está seguro de eliminar el expediente #" + target.getCaseId()
+                + " (" + target.getDocketNumber() + ")?\nEsta acción no se puede deshacer.")) {
+            return;
+        }
+        try {
+            service.deleteCase(target.getCaseId());
+            refreshAllData();
+            resetRegistrationDefaults();
+            SwingTheme.showInfo(this, "Expediente eliminado",
+                    "Expediente " + target.getDocketNumber() + " eliminado correctamente.");
+        } catch (LegalSyncException ex) {
+            SwingTheme.showError(this, ex);
+        }
     }
 
     private void setupMultiLawyerSelector() {
@@ -1363,20 +1412,20 @@ public class FrmCases extends javax.swing.JFrame {
             Priority priority = Priority.values()[cmbPriority.getSelectedIndex()];
             CaseStatus status = CaseStatus.values()[cmbStatus.getSelectedIndex()];
 
-            CaseFile created = service.getCaseService().registerCaseFile(
-                    caseId,
+            CaseFileData payload = new CaseFileData(
                     txtDocketNumber.getText().trim(),
                     txtTitle.getText().trim(),
                     txtProcessClass.getText().trim(),
                     category,
                     priority,
-                    txtJudicialUnit.getText().trim(),
                     status,
+                    txtJudicialUnit.getText().trim(),
                     openDate,
                     indexedClients.get(clientIdx),
-                    def,
-                    new ArrayList<>(selectedLawyers)
+                    new ArrayList<>(selectedLawyers),
+                    def
             );
+            CaseFile created = service.getCaseService().registerCaseFile(caseId, payload);
             refreshAllData();
             resetRegistrationDefaults();
             SwingTheme.showInfo(this, "Expediente registrado",
@@ -1406,9 +1455,20 @@ public class FrmCases extends javax.swing.JFrame {
             LegalCategory category = LegalCategory.values()[cmbCategory.getSelectedIndex()];
             Priority priority = Priority.values()[cmbPriority.getSelectedIndex()];
             CaseStatus status = CaseStatus.values()[cmbStatus.getSelectedIndex()];
+            CaseFile existing = service.findCaseById(caseId);
+            int defId = (existing != null && existing.getDefendant() != null
+                    && existing.getDefendant().getDefendantId() > 0)
+                    ? existing.getDefendant().getDefendantId() : caseId;
+            Defendant updatedDefendant = new Defendant(
+                    defId,
+                    InputValidator.validateEcuadorianIdNumber(txtDefIdNumber.getText().trim()),
+                    InputValidator.validateSafeText(txtDefName.getText().trim(), "Nombre del demandado", 120, true),
+                    InputValidator.validateSafeText(txtDefContact.getText().trim(), "Teléfono / Contacto", 120, false),
+                    InputValidator.validateSafeText(txtDefAddress.getText().trim(),
+                            "Dirección del demandado", InputValidator.MAX_ADDRESS_LENGTH, false)
+            );
 
-            CaseFile updated = service.getCaseService().updateCase(
-                    caseId,
+            CaseFileData payload = new CaseFileData(
                     txtDocketNumber.getText().trim(),
                     txtTitle.getText().trim(),
                     txtProcessClass.getText().trim(),
@@ -1419,11 +1479,9 @@ public class FrmCases extends javax.swing.JFrame {
                     openDate,
                     indexedClients.get(clientIdx),
                     new ArrayList<>(selectedLawyers),
-                    txtDefIdNumber.getText().trim(),
-                    txtDefName.getText().trim(),
-                    txtDefContact.getText().trim(),
-                    txtDefAddress.getText().trim()
+                    updatedDefendant
             );
+            CaseFile updated = service.getCaseService().updateCase(caseId, payload);
             refreshAllData();
             resetRegistrationDefaults();
             SwingTheme.showInfo(this, "Expediente actualizado",

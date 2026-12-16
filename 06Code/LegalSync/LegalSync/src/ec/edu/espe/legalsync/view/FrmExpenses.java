@@ -7,12 +7,16 @@ import ec.edu.espe.legalsync.model.Permissible;
 import ec.edu.espe.legalsync.model.User;
 import ec.edu.espe.legalsync.service.LegalSyncService;
 import ec.edu.espe.legalsync.utils.ConsoleInputValidator;
+import java.awt.FlowLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.GroupLayout;
+import javax.swing.JButton;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
@@ -36,6 +40,10 @@ public class FrmExpenses extends javax.swing.JFrame {
     private boolean updatingCombo = false;
     private boolean canWrite = false;
     private boolean canExport = false;
+    private JButton btnUpdateExpense;
+    private JButton btnDeleteExpense;
+    private int selectedCaseId = -1;
+    private int selectedExpenseId = -1;
 
     public FrmExpenses() {
         this(null, new GuiStorageSession());
@@ -52,6 +60,7 @@ public class FrmExpenses extends javax.swing.JFrame {
     }
 
     private void configureForm() {
+        setupExpenseCrudButtons();
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
 
@@ -59,6 +68,8 @@ public class FrmExpenses extends javax.swing.JFrame {
         SwingTheme.stylePrimaryButton(btnExportBillingPdf);
         SwingTheme.styleSecondaryButton(btnExportBillingCsv);
         SwingTheme.styleSecondaryButton(btnMarkPaid);
+        SwingTheme.styleSecondaryButton(btnUpdateExpense);
+        SwingTheme.styleDangerButton(btnDeleteExpense);
         SwingTheme.styleSecondaryButton(btnPickExpenseDate);
         SwingTheme.styleSecondaryButton(btnBackToMenu);
 
@@ -106,12 +117,15 @@ public class FrmExpenses extends javax.swing.JFrame {
         this.canExport = current != null && current.hasPermission(Permissible.PERMISSION_EXPORT_REPORTS);
         btnAddExpense.setEnabled(canWrite);
         btnMarkPaid.setEnabled(false);
+        btnUpdateExpense.setEnabled(false);
+        btnDeleteExpense.setEnabled(false);
         btnExportBillingPdf.setEnabled(false);
         btnExportBillingCsv.setEnabled(false);
         SwingTheme.configureDatePickerField(txtExpenseDate, btnPickExpenseDate, canWrite);
 
         tblCaseExpenses.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
+                loadSelectedExpenseIntoForm();
                 syncMarkPaidButtonState();
             }
         });
@@ -124,15 +138,127 @@ public class FrmExpenses extends javax.swing.JFrame {
         });
     }
 
+    private void setupExpenseCrudButtons() {
+        btnUpdateExpense = new JButton("Actualizar Gasto");
+        btnUpdateExpense.setToolTipText("Actualizar el gasto seleccionado");
+        btnUpdateExpense.addActionListener(e -> updateSelectedExpense());
+
+        btnDeleteExpense = new JButton("Eliminar Gasto");
+        btnDeleteExpense.setToolTipText("Eliminar el gasto seleccionado");
+        btnDeleteExpense.addActionListener(e -> deleteSelectedExpense());
+
+        JPanel wrapper = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0)) {
+            @Override
+            public int getBaseline(int width, int height) {
+                return btnMarkPaid.getBaseline(width, height);
+            }
+        };
+        wrapper.setOpaque(false);
+        if (pnlExpenseForm.getLayout() instanceof GroupLayout groupLayout) {
+            groupLayout.replace(btnMarkPaid, wrapper);
+        }
+        wrapper.add(btnMarkPaid);
+        wrapper.add(btnUpdateExpense);
+        wrapper.add(btnDeleteExpense);
+    }
+
+    private void loadSelectedExpenseIntoForm() {
+        int viewRow = tblCaseExpenses.getSelectedRow();
+        if (viewRow < 0) {
+            selectedCaseId = -1;
+            selectedExpenseId = -1;
+            return;
+        }
+        int modelRow = tblCaseExpenses.convertRowIndexToModel(viewRow);
+        selectedCaseId = (Integer) tblCaseExpenses.getModel().getValueAt(modelRow, 4);
+        selectedExpenseId = (Integer) tblCaseExpenses.getModel().getValueAt(modelRow, 5);
+        CaseFile cf = service.findCaseById(selectedCaseId);
+        if (cf != null) {
+            for (Expense ex : cf.getExpenses()) {
+                if (ex.getExpenseId() == selectedExpenseId) {
+                    txtExpenseDate.setText(ex.getExpenseDate() != null
+                            ? ex.getExpenseDate().toString() : LocalDate.now().toString());
+                    txtDescription.setText(ex.getDescription() != null ? ex.getDescription() : "");
+                    txtAmount.setText(String.valueOf(ex.getAmount()));
+                    chkPaid.setSelected(ex.isPaid());
+                    break;
+                }
+            }
+        }
+    }
+
+    private void updateSelectedExpense() {
+        if (selectedCaseId <= 0 || selectedExpenseId <= 0 || tblCaseExpenses.getSelectedRow() < 0) {
+            SwingTheme.showValidationWarning(this, "Seleccione un gasto en la tabla para actualizarlo.");
+            return;
+        }
+        double amount;
+        try {
+            amount = Double.parseDouble(txtAmount.getText().trim().replace(',', '.'));
+            if (amount <= 0.0 || Double.isNaN(amount) || Double.isInfinite(amount)) {
+                throw new NumberFormatException();
+            }
+        } catch (NumberFormatException ex) {
+            SwingTheme.showValidationWarning(this, "Ingrese un monto válido mayor a $0.00 (ejemplo: 15.50).");
+            return;
+        }
+        try {
+            LocalDate date = ConsoleInputValidator.parseDateStrict(txtExpenseDate.getText().trim());
+            Expense updated = service.updateExpense(
+                    selectedCaseId, selectedExpenseId,
+                    txtDescription.getText().trim(), amount, date, chkPaid.isSelected());
+            txtDescription.setText("");
+            txtAmount.setText("");
+            chkPaid.setSelected(false);
+            selectedCaseId = -1;
+            selectedExpenseId = -1;
+            refreshAllData();
+            SwingTheme.showInfo(this, "Gasto actualizado",
+                    "Gasto #" + updated.getExpenseId() + " actualizado por "
+                    + SwingTheme.formatCurrency(updated.getAmount()));
+        } catch (LegalSyncException ex) {
+            SwingTheme.showError(this, ex);
+        }
+    }
+
+    private void deleteSelectedExpense() {
+        if (selectedCaseId <= 0 || selectedExpenseId <= 0 || tblCaseExpenses.getSelectedRow() < 0) {
+            SwingTheme.showValidationWarning(this, "Seleccione un gasto en la tabla para eliminarlo.");
+            return;
+        }
+        if (!SwingTheme.confirm(this, "Eliminar Gasto",
+                "¿Está seguro de eliminar el gasto #" + selectedExpenseId + " del expediente?")) {
+            return;
+        }
+        try {
+            int deletedId = selectedExpenseId;
+            service.deleteExpense(selectedCaseId, selectedExpenseId);
+            txtDescription.setText("");
+            txtAmount.setText("");
+            chkPaid.setSelected(false);
+            selectedCaseId = -1;
+            selectedExpenseId = -1;
+            refreshAllData();
+            SwingTheme.showInfo(this, "Gasto eliminado",
+                    "El gasto #" + deletedId + " fue eliminado y el saldo fue recalculado.");
+        } catch (LegalSyncException ex) {
+            SwingTheme.showError(this, ex);
+        }
+    }
+
     private void syncMarkPaidButtonState() {
         int viewRow = tblCaseExpenses.getSelectedRow();
         if (!canWrite || viewRow < 0) {
             btnMarkPaid.setEnabled(false);
+            btnUpdateExpense.setEnabled(false);
+            btnDeleteExpense.setEnabled(false);
             return;
         }
         int modelRow = tblCaseExpenses.convertRowIndexToModel(viewRow);
         String state = String.valueOf(tblCaseExpenses.getModel().getValueAt(modelRow, 3));
         btnMarkPaid.setEnabled("PENDIENTE".equalsIgnoreCase(state));
+        btnUpdateExpense.setEnabled(true);
+        btnDeleteExpense.setEnabled(true);
     }
 
     private CaseFile getSelectedCase() {

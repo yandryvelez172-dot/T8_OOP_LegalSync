@@ -9,6 +9,7 @@ import ec.edu.espe.legalsync.model.User;
 import ec.edu.espe.legalsync.service.LegalSyncService;
 import ec.edu.espe.legalsync.utils.ConsoleInputValidator;
 import java.awt.Desktop;
+import java.awt.FlowLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.File;
@@ -18,6 +19,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import javax.swing.GroupLayout;
+import javax.swing.JButton;
+import javax.swing.JPanel;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -38,6 +42,7 @@ public class FrmAttachments extends javax.swing.JFrame {
     private DefaultTableModel evidencesModel;
     private List<CaseFile> indexedCases = new ArrayList<>();
     private boolean updatingCombo = false;
+    private JButton btnDeleteAttachment;
 
     public FrmAttachments() {
         this(null, new GuiStorageSession());
@@ -54,6 +59,7 @@ public class FrmAttachments extends javax.swing.JFrame {
     }
 
     private void configureForm() {
+        setupAttachmentDeleteAction();
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
 
@@ -62,6 +68,7 @@ public class FrmAttachments extends javax.swing.JFrame {
         SwingTheme.styleSecondaryButton(btnBackToMenu);
         SwingTheme.styleSecondaryButton(btnVerifyOpenFile);
         SwingTheme.styleSecondaryButton(btnClearForm);
+        SwingTheme.styleDangerButton(btnDeleteAttachment);
         lblHeaderTitle.setForeground(SwingTheme.TEXT_PRIMARY);
         btnBrowseFile.setToolTipText("Explorar carpetas para elegir un archivo");
 
@@ -95,6 +102,7 @@ public class FrmAttachments extends javax.swing.JFrame {
         );
 
         btnVerifyOpenFile.setEnabled(false);
+        btnDeleteAttachment.setEnabled(false);
 
         tblDocuments.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -124,10 +132,75 @@ public class FrmAttachments extends javax.swing.JFrame {
         });
     }
 
+    private void setupAttachmentDeleteAction() {
+        btnDeleteAttachment = new JButton("Eliminar Adjunto");
+        btnDeleteAttachment.setToolTipText("Eliminar el documento o evidencia seleccionada");
+        btnDeleteAttachment.addActionListener(e -> deleteSelectedAttachment());
+
+        JPanel wrapper = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0)) {
+            @Override
+            public int getBaseline(int width, int height) {
+                return btnClearForm.getBaseline(width, height);
+            }
+        };
+        wrapper.setOpaque(false);
+        if (pnlAttachmentForm.getLayout() instanceof GroupLayout groupLayout) {
+            groupLayout.replace(btnClearForm, wrapper);
+        }
+        wrapper.add(btnClearForm);
+        wrapper.add(btnDeleteAttachment);
+    }
+
+    private void deleteSelectedAttachment() {
+        CaseFile selectedCase = getSelectedCase();
+        if (selectedCase == null) {
+            SwingTheme.showValidationWarning(this, "Seleccione un expediente.");
+            return;
+        }
+        int docRow = tblDocuments.getSelectedRow();
+        int evRow = tblEvidences.getSelectedRow();
+        if (docRow < 0 && evRow < 0) {
+            SwingTheme.showValidationWarning(this,
+                    "Seleccione un documento o una evidencia en las tablas inferiores para eliminar.");
+            return;
+        }
+        try {
+            if (docRow >= 0) {
+                int modelRow = tblDocuments.convertRowIndexToModel(docRow);
+                int docId = (Integer) documentsModel.getValueAt(modelRow, 4);
+                String docName = String.valueOf(documentsModel.getValueAt(modelRow, 1));
+                if (!SwingTheme.confirm(this, "Eliminar Documento",
+                        "¿Desea eliminar el documento '" + docName + "' del expediente?")) {
+                    return;
+                }
+                service.deleteDocument(selectedCase.getCaseId(), docId);
+                refreshAllData();
+                SwingTheme.showInfo(this, "Documento eliminado",
+                        "Documento '" + docName + "' desvinculado del expediente.");
+            } else {
+                int modelRow = tblEvidences.convertRowIndexToModel(evRow);
+                int evId = (Integer) evidencesModel.getValueAt(modelRow, 4);
+                String evDesc = String.valueOf(evidencesModel.getValueAt(modelRow, 2));
+                if (!SwingTheme.confirm(this, "Eliminar Evidencia",
+                        "¿Desea eliminar la evidencia '" + evDesc + "' del expediente?")) {
+                    return;
+                }
+                service.deleteEvidence(selectedCase.getCaseId(), evId);
+                refreshAllData();
+                SwingTheme.showInfo(this, "Evidencia eliminada",
+                        "Evidencia '" + evDesc + "' desvinculada del expediente.");
+            }
+        } catch (LegalSyncException ex) {
+            SwingTheme.showError(this, ex);
+        }
+    }
+
     private void syncOpenButtonState() {
-        btnVerifyOpenFile.setEnabled(
-                tblDocuments.getSelectedRow() >= 0 || tblEvidences.getSelectedRow() >= 0
-        );
+        boolean hasSelection = tblDocuments.getSelectedRow() >= 0 || tblEvidences.getSelectedRow() >= 0;
+        btnVerifyOpenFile.setEnabled(hasSelection);
+        User user = service.getCurrentUser();
+        boolean canWrite = user != null && user.hasPermission(Permissible.PERMISSION_WRITE);
+        btnDeleteAttachment.setEnabled(canWrite && hasSelection);
     }
 
     private void applyVisualRbac() {

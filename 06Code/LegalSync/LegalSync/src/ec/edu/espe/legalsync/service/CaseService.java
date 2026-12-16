@@ -5,6 +5,7 @@ import ec.edu.espe.legalsync.exception.LegalSyncException;
 import ec.edu.espe.legalsync.exception.PersistenceException;
 import ec.edu.espe.legalsync.exception.ValidationException;
 import ec.edu.espe.legalsync.model.CaseFile;
+import ec.edu.espe.legalsync.model.CaseFileData;
 import ec.edu.espe.legalsync.model.CaseStatus;
 import ec.edu.espe.legalsync.model.Client;
 import ec.edu.espe.legalsync.model.Deadline;
@@ -62,20 +63,39 @@ public class CaseService {
         List<Lawyer> lawyers = (assignedLawyer != null)
                 ? Collections.singletonList(assignedLawyer)
                 : Collections.emptyList();
-        return registerCaseFile(caseId, docketNumber, title, processClass, category, priority,
-                judicialUnit, status, openingDate, client, defendant, lawyers);
+        return registerCaseFile(caseId, new CaseFileData(
+                docketNumber, title, processClass, category, priority, status,
+                judicialUnit, openingDate, client, lawyers, defendant));
     }
 
     public CaseFile registerCaseFile(int caseId, String docketNumber, String title, String processClass,
             LegalCategory category, Priority priority, String judicialUnit, CaseStatus status,
             LocalDate openingDate, Client client, Defendant defendant, List<Lawyer> assignedLawyers)
             throws LegalSyncException {
-        authService.requireWriteAccess();
+        return registerCaseFile(caseId, new CaseFileData(
+                docketNumber, title, processClass, category, priority, status,
+                judicialUnit, openingDate, client, assignedLawyers, defendant));
+    }
 
-        String safeDocket = InputValidator.validateSafeText(docketNumber, "Código de juicio", 80, true);
-        String safeTitle = InputValidator.validateSafeText(title, "Título del caso", 180, true);
-        String safeClass = InputValidator.validateSafeText(processClass, "Clase de proceso", 120, true);
-        String safeUnit = InputValidator.validateSafeText(judicialUnit, "Unidad judicial", 180, true);
+    /**
+     * Registers and persists a new validated judicial case using a concise
+     * {@link CaseFileData} parameter object.
+     *
+     * @param caseId unique positive case identifier
+     * @param data   validated case payload
+     * @return newly created {@link CaseFile}
+     * @throws LegalSyncException on RBAC, duplicate ID/docket, validation, or storage errors
+     */
+    public CaseFile registerCaseFile(int caseId, CaseFileData data) throws LegalSyncException {
+        authService.requireWriteAccess();
+        if (data == null) {
+            throw new ValidationException("ERR-CASE-FIELDS", "Los datos del expediente son obligatorios.");
+        }
+
+        String safeDocket = InputValidator.validateSafeText(data.docketNumber(), "Código de juicio", 80, true);
+        String safeTitle = InputValidator.validateSafeText(data.title(), "Título del caso", 180, true);
+        String safeClass = InputValidator.validateSafeText(data.processClass(), "Clase de proceso", 120, true);
+        String safeUnit = InputValidator.validateSafeText(data.judicialUnit(), "Unidad judicial", 180, true);
 
         if (findCaseById(caseId) != null) {
             throw new ValidationException("ERR-DUPLICATE-CASE-ID",
@@ -86,18 +106,18 @@ public class CaseService {
                     "Ya existe un expediente con la codificación de juicio: " + safeDocket);
         }
 
-        List<Lawyer> validLawyers = validateAssignedLawyers(assignedLawyers);
+        List<Lawyer> validLawyers = validateAssignedLawyers(data.assignedLawyers());
         CaseFile caseFile = new CaseFile(
                 caseId, safeDocket, safeTitle, safeClass,
-                category, priority, safeUnit, status,
-                openingDate, client, defendant, validLawyers
+                data.category(), data.priority(), safeUnit, data.status(),
+                data.openingDate(), data.client(), data.defendant(), validLawyers
         );
         caseFile.validate();
 
         caseFiles.add(caseFile);
         storage.saveCases(caseFiles);
         auditService.recordAction(authService.getCurrentUser(),
-                "REGISTER_CASE [" + category.name() + " | " + status.name() + "]",
+                "REGISTER_CASE [" + data.category().name() + " | " + data.status().name() + "]",
                 caseFile.getDocketNumber());
         return caseFile;
     }
@@ -208,66 +228,110 @@ public class CaseService {
             String defendantName,
             String defendantContactInfo,
             String defendantAddress) throws LegalSyncException {
+        CaseFile existing = requireCaseById(caseId);
+        Defendant currentDef = existing.getDefendant();
+        int defId = (currentDef != null && currentDef.getDefendantId() > 0)
+                ? currentDef.getDefendantId() : caseId;
+        Defendant defendant = new Defendant(
+                defId,
+                InputValidator.validateEcuadorianIdNumber(defendantIdNumber),
+                InputValidator.validateSafeText(defendantName, "Nombre del demandado", 120, true),
+                InputValidator.validateSafeText(defendantContactInfo, "Teléfono / Contacto", 120, false),
+                InputValidator.validateSafeText(defendantAddress, "Dirección del demandado",
+                        InputValidator.MAX_ADDRESS_LENGTH, false)
+        );
+        return updateCase(caseId, new CaseFileData(
+                docketNumber, title, processClass, category, priority, status,
+                judicialUnit, openingDate, client, assignedLawyers, defendant));
+    }
+
+    /**
+     * Performs a full validated update of an existing case file using a concise
+     * {@link CaseFileData} parameter object.
+     *
+     * @param caseId existing case identifier
+     * @param data   updated case payload
+     * @return updated {@link CaseFile}
+     * @throws LegalSyncException on RBAC, validation, lookup, or storage errors
+     */
+    public CaseFile updateCase(int caseId, CaseFileData data) throws LegalSyncException {
         authService.requireWriteAccess();
+        if (data == null) {
+            throw new ValidationException("ERR-CASE-FIELDS", "Los datos del expediente son obligatorios.");
+        }
         CaseFile caseFile = requireCaseById(caseId);
 
-        String safeDocket = InputValidator.validateSafeText(docketNumber, "Código de juicio", 80, true);
-        String safeTitle = InputValidator.validateSafeText(title, "Título del caso", 180, true);
-        String safeClass = InputValidator.validateSafeText(processClass, "Clase de proceso", 120, true);
-        String safeUnit = InputValidator.validateSafeText(judicialUnit, "Unidad judicial", 180, true);
+        String safeDocket = InputValidator.validateSafeText(data.docketNumber(), "Código de juicio", 80, true);
+        String safeTitle = InputValidator.validateSafeText(data.title(), "Título del caso", 180, true);
+        String safeClass = InputValidator.validateSafeText(data.processClass(), "Clase de proceso", 120, true);
+        String safeUnit = InputValidator.validateSafeText(data.judicialUnit(), "Unidad judicial", 180, true);
 
         CaseFile existingByDocket = findCaseByDocketNumber(safeDocket);
         if (existingByDocket != null && existingByDocket.getCaseId() != caseId) {
             throw new ValidationException("ERR-DUPLICATE-DOCKET",
                     "Ya existe otro expediente con la codificación de juicio: " + safeDocket);
         }
-        if (category == null) {
+        if (data.category() == null) {
             throw new ValidationException("ERR-CASE-CATEGORY", "La categoría legal es obligatoria.");
         }
-        if (priority == null) {
+        if (data.priority() == null) {
             throw new ValidationException("ERR-CASE-PRIORITY", "La prioridad del caso es obligatoria.");
         }
-        if (status == null) {
+        if (data.status() == null) {
             throw new ValidationException("ERR-CASE-STATUS", "El estado del caso es obligatorio.");
         }
-        if (openingDate == null) {
+        if (data.openingDate() == null) {
             throw new ValidationException("ERR-CASE-DATE", "La fecha de apertura del caso es obligatoria.");
         }
-        if (client == null) {
+        if (data.client() == null) {
             throw new ValidationException("ERR-CASE-CLIENT", "El expediente debe tener un cliente asociado.");
         }
-        List<Lawyer> validLawyers = validateAssignedLawyers(assignedLawyers);
-
-        String safeDefId = InputValidator.validateEcuadorianIdNumber(defendantIdNumber);
-        String safeDefName = InputValidator.validateSafeText(defendantName, "Nombre del demandado", 120, true);
-        String safeDefContact = InputValidator.validateSafeText(defendantContactInfo, "Teléfono / Contacto", 120, false);
-        String safeDefAddress = InputValidator.validateSafeText(
-                defendantAddress, "Dirección del demandado", InputValidator.MAX_ADDRESS_LENGTH, false);
-
-        Defendant existingDef = caseFile.getDefendant();
-        int defId = (existingDef != null && existingDef.getDefendantId() > 0)
-                ? existingDef.getDefendantId() : caseId;
-        Defendant updatedDefendant = new Defendant(defId, safeDefId, safeDefName, safeDefContact, safeDefAddress);
+        List<Lawyer> validLawyers = validateAssignedLawyers(data.assignedLawyers());
+        Defendant updatedDefendant = data.defendant();
+        if (updatedDefendant == null) {
+            throw new ValidationException("ERR-CASE-DEFENDANT", "El expediente debe tener un demandado asociado.");
+        }
         updatedDefendant.validate();
 
         caseFile.setDocketNumber(safeDocket);
         caseFile.setTitle(safeTitle);
         caseFile.setProcessClass(safeClass);
-        caseFile.setCategory(category);
-        caseFile.setPriority(priority);
-        caseFile.setStatus(status);
+        caseFile.setCategory(data.category());
+        caseFile.setPriority(data.priority());
+        caseFile.setStatus(data.status());
         caseFile.setJudicialUnit(safeUnit);
-        caseFile.setOpeningDate(openingDate);
-        caseFile.setClient(client);
+        caseFile.setOpeningDate(data.openingDate());
+        caseFile.setClient(data.client());
         caseFile.setAssignedLawyers(validLawyers);
         caseFile.setDefendant(updatedDefendant);
         caseFile.validate();
 
         storage.saveCases(caseFiles);
         auditService.recordAction(authService.getCurrentUser(),
-                "UPDATE_CASE [" + category.name() + " | " + status.name() + " | " + priority.name() + "]",
+                "UPDATE_CASE [" + data.category().name() + " | " + data.status().name()
+                + " | " + data.priority().name() + "]",
                 caseFile.getDocketNumber());
         return caseFile;
+    }
+
+    /**
+     * Deletes an existing case file from memory and persistent storage, enforcing
+     * write RBAC and logging the action to {@code audit_log}.
+     *
+     * @param caseId identifier of the case to delete
+     * @return {@code true} when deleted
+     * @throws LegalSyncException on RBAC, lookup, or storage errors
+     */
+    public boolean deleteCase(int caseId) throws LegalSyncException {
+        authService.requireWriteAccess();
+        CaseFile target = requireCaseById(caseId);
+        String docket = target.getDocketNumber();
+        caseFiles.remove(target);
+        storage.saveCases(caseFiles);
+        auditService.recordAction(authService.getCurrentUser(),
+                "DELETE_CASE (ID " + caseId + ")",
+                docket);
+        return true;
     }
 
     private static List<Lawyer> validateAssignedLawyers(List<Lawyer> assignedLawyers)
@@ -373,6 +437,45 @@ public class CaseService {
                 "No se encontró el gasto ID " + expenseId + " en el caso #" + caseId + ".");
     }
 
+    public Expense updateExpense(int caseId, int expenseId, String description, double amount,
+            LocalDate expenseDate, boolean paid) throws LegalSyncException {
+        authService.requireWriteAccess();
+        CaseFile caseFile = requireCaseById(caseId);
+        String safeDesc = InputValidator.validateSafeText(
+                description, "Descripción del gasto", InputValidator.MAX_DESCRIPTION_LENGTH, true);
+        InputValidator.validatePositiveAmount(amount, "Monto del gasto");
+
+        for (Expense expense : caseFile.getExpenses()) {
+            if (expense.getExpenseId() == expenseId) {
+                expense.setDescription(safeDesc);
+                expense.setAmount(amount);
+                expense.setExpenseDate(expenseDate != null ? expenseDate : LocalDate.now());
+                expense.setPaid(paid);
+                storage.saveCases(caseFiles);
+                auditService.recordAction(authService.getCurrentUser(),
+                        String.format(Locale.US, "UPDATE_EXPENSE (ID %d - $%.2f)", expenseId, amount),
+                        caseFile.getDocketNumber());
+                return expense;
+            }
+        }
+        throw new EntityNotFoundException("ERR-EXPENSE-NOT-FOUND",
+                "No se encontró el gasto ID " + expenseId + " en el caso #" + caseId + ".");
+    }
+
+    public boolean deleteExpense(int caseId, int expenseId) throws LegalSyncException {
+        authService.requireWriteAccess();
+        CaseFile caseFile = requireCaseById(caseId);
+        if (!caseFile.removeExpense(expenseId)) {
+            throw new EntityNotFoundException("ERR-EXPENSE-NOT-FOUND",
+                    "No se encontró el gasto ID " + expenseId + " en el caso #" + caseId + ".");
+        }
+        storage.saveCases(caseFiles);
+        auditService.recordAction(authService.getCurrentUser(),
+                "DELETE_EXPENSE (ID " + expenseId + ")",
+                caseFile.getDocketNumber());
+        return true;
+    }
+
     public String getCaseDebtStatusLabel(int caseId) throws EntityNotFoundException {
         CaseFile caseFile = requireCaseById(caseId);
         return caseFile.isPaidInFull() ? "PAGADO EN SU TOTALIDAD" : "PENDIENTE";
@@ -459,6 +562,20 @@ public class CaseService {
                 "No se encontró la tarea ID " + deadlineId + " en el caso #" + caseId + ".");
     }
 
+    public boolean deleteDeadline(int caseId, int deadlineId) throws LegalSyncException {
+        authService.requireWriteAccess();
+        CaseFile caseFile = requireCaseById(caseId);
+        if (!caseFile.removeDeadline(deadlineId)) {
+            throw new EntityNotFoundException("ERR-TASK-NOT-FOUND",
+                    "No se encontró la tarea ID " + deadlineId + " en el caso #" + caseId + ".");
+        }
+        storage.saveCases(caseFiles);
+        auditService.recordAction(authService.getCurrentUser(),
+                "DELETE_TASK (ID " + deadlineId + ")",
+                caseFile.getDocketNumber());
+        return true;
+    }
+
     /**
      * Returns all hearings and procedural tasks across all case files sorted
      * chronologically by targetDate (ascending). Accessible to all active roles
@@ -516,6 +633,34 @@ public class CaseService {
                 "ATTACH_EVIDENCE (" + evidence.getType() + ")",
                 caseFile.getDocketNumber());
         return evidence;
+    }
+
+    public boolean deleteDocument(int caseId, int documentId) throws LegalSyncException {
+        authService.requireWriteAccess();
+        CaseFile caseFile = requireCaseById(caseId);
+        if (!caseFile.removeDocument(documentId)) {
+            throw new EntityNotFoundException("ERR-DOCUMENT-NOT-FOUND",
+                    "No se encontró el documento ID " + documentId + " en el caso #" + caseId + ".");
+        }
+        storage.saveCases(caseFiles);
+        auditService.recordAction(authService.getCurrentUser(),
+                "DELETE_DOCUMENT (ID " + documentId + ")",
+                caseFile.getDocketNumber());
+        return true;
+    }
+
+    public boolean deleteEvidence(int caseId, int evidenceId) throws LegalSyncException {
+        authService.requireWriteAccess();
+        CaseFile caseFile = requireCaseById(caseId);
+        if (!caseFile.removeEvidence(evidenceId)) {
+            throw new EntityNotFoundException("ERR-EVIDENCE-NOT-FOUND",
+                    "No se encontró la evidencia ID " + evidenceId + " en el caso #" + caseId + ".");
+        }
+        storage.saveCases(caseFiles);
+        auditService.recordAction(authService.getCurrentUser(),
+                "DELETE_EVIDENCE (ID " + evidenceId + ")",
+                caseFile.getDocketNumber());
+        return true;
     }
 
     // --- Query Helpers ---

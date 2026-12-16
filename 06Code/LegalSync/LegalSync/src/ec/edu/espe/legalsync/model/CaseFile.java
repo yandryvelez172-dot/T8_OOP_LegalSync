@@ -191,6 +191,26 @@ public class CaseFile {
         }
     }
 
+    public boolean removeExpense(int expenseId) {
+        ensureListsInitialized();
+        return this.expenses.removeIf(e -> e.getExpenseId() == expenseId);
+    }
+
+    public boolean removeDeadline(int deadlineId) {
+        ensureListsInitialized();
+        return this.deadlines.removeIf(d -> d.getDeadlineId() == deadlineId);
+    }
+
+    public boolean removeDocument(int documentId) {
+        ensureListsInitialized();
+        return this.documents.removeIf(d -> d.getDocumentId() == documentId);
+    }
+
+    public boolean removeEvidence(int evidenceId) {
+        ensureListsInitialized();
+        return this.evidences.removeIf(e -> e.getEvidenceId() == evidenceId);
+    }
+
     public double calculateTotalBilled() {
         ensureListsInitialized();
         double total = 0.0;

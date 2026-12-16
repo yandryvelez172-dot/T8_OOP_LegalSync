@@ -13,9 +13,11 @@ import ec.edu.espe.legalsync.model.Defendant;
 import ec.edu.espe.legalsync.model.Evidence;
 import ec.edu.espe.legalsync.model.Expense;
 import ec.edu.espe.legalsync.model.Lawyer;
+import ec.edu.espe.legalsync.model.LegalAssistant;
 import ec.edu.espe.legalsync.model.LegalCategory;
 import ec.edu.espe.legalsync.model.Priority;
 import ec.edu.espe.legalsync.model.Role;
+import ec.edu.espe.legalsync.model.Secretary;
 import ec.edu.espe.legalsync.model.User;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -29,9 +31,10 @@ import java.util.Map;
 
 /**
  * Cloud persistence manager for MongoDB Atlas implementing {@link LegalSyncStorage}.
- * Synchronizes all 10 required collections in {@code legalsync_db}:
- * {@code users}, {@code lawyers}, {@code clients}, {@code defendants}, {@code cases},
- * {@code expenses}, {@code deadlines}, {@code documents}, {@code evidences}, and
+ * Synchronizes all 12 required collections in {@code legalsync_db}:
+ * {@code users}, {@code lawyers}, {@code legal_assistants}, {@code secretaries},
+ * {@code clients}, {@code defendants}, {@code cases}, {@code expenses},
+ * {@code deadlines}, {@code documents}, {@code evidences}, and
  * {@code audit_log}, while keeping automatic SRS R-003 seed initialization.
  *
  * @author CodeLex Team, ESPE
@@ -40,6 +43,8 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
 
     public static final String COLLECTION_USERS = "users";
     public static final String COLLECTION_LAWYERS = "lawyers";
+    public static final String COLLECTION_LEGAL_ASSISTANTS = "legal_assistants";
+    public static final String COLLECTION_SECRETARIES = "secretaries";
     public static final String COLLECTION_CLIENTS = "clients";
     public static final String COLLECTION_DEFENDANTS = "defendants";
     public static final String COLLECTION_CASES = "cases";
@@ -52,6 +57,8 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
     public static final List<String> ALL_COLLECTION_NAMES = List.of(
             COLLECTION_USERS,
             COLLECTION_LAWYERS,
+            COLLECTION_LEGAL_ASSISTANTS,
+            COLLECTION_SECRETARIES,
             COLLECTION_CLIENTS,
             COLLECTION_DEFENDANTS,
             COLLECTION_CASES,
@@ -69,6 +76,8 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
 
     private final MongoRepository<User> userRepository;
     private final MongoRepository<Lawyer> lawyerRepository;
+    private final MongoRepository<LegalAssistant> legalAssistantRepository;
+    private final MongoRepository<Secretary> secretaryRepository;
     private final MongoRepository<Client> clientRepository;
     private final MongoRepository<Defendant> defendantRepository;
     private final MongoRepository<CaseFile> caseRepository;
@@ -94,6 +103,8 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
 
         this.userRepository = new MongoRepository<>(connectionManager, COLLECTION_USERS, User.class, gson);
         this.lawyerRepository = new MongoRepository<>(connectionManager, COLLECTION_LAWYERS, Lawyer.class, gson);
+        this.legalAssistantRepository = new MongoRepository<>(connectionManager, COLLECTION_LEGAL_ASSISTANTS, LegalAssistant.class, gson);
+        this.secretaryRepository = new MongoRepository<>(connectionManager, COLLECTION_SECRETARIES, Secretary.class, gson);
         this.clientRepository = new MongoRepository<>(connectionManager, COLLECTION_CLIENTS, Client.class, gson);
         this.defendantRepository = new MongoRepository<>(connectionManager, COLLECTION_DEFENDANTS, Defendant.class, gson);
         this.caseRepository = new MongoRepository<>(connectionManager, COLLECTION_CASES, CaseFile.class, gson);
@@ -112,6 +123,8 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
 
         userRepository.initializeStorage();
         lawyerRepository.initializeStorage();
+        legalAssistantRepository.initializeStorage();
+        secretaryRepository.initializeStorage();
         clientRepository.initializeStorage();
         defendantRepository.initializeStorage();
         caseRepository.initializeStorage();
@@ -133,8 +146,10 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
             boolean migratedPasswords = JsonFileManager.migratePlaintextPasswords(existingUsers);
             if (migratedPasswords) {
                 saveUsers(existingUsers);
-            } else if (lawyerRepository.countDocuments() == 0) {
-                syncLawyersFromUsers(existingUsers);
+            } else if (lawyerRepository.countDocuments() == 0
+                    || legalAssistantRepository.countDocuments() == 0
+                    || secretaryRepository.countDocuments() == 0) {
+                syncRoleSubCollectionsFromUsers(existingUsers);
             }
         }
 
@@ -166,7 +181,7 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
         if (auditRepository.countDocuments() == 0) {
             List<AuditEntry> initialAudit = List.of(
                     new AuditEntry(LocalDateTime.now(), JsonFileManager.DEFAULT_DIRECTOR_EMAIL,
-                            Role.DIRECTOR, "INITIALIZE_MONGODB_ATLAS_10_COLLECTIONS", "N/A")
+                            Role.DIRECTOR, "INITIALIZE_MONGODB_ATLAS_12_COLLECTIONS", "N/A")
             );
             auditRepository.saveAll(initialAudit);
         }
@@ -238,7 +253,7 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
 
         List<AuditEntry> initialAudit = List.of(
                 new AuditEntry(LocalDateTime.now().minusMinutes(2), director.getEmail(), Role.DIRECTOR,
-                        "INITIALIZE_CLOUD_DATA_10_COLLECTIONS", "N/A"),
+                        "INITIALIZE_CLOUD_DATA_12_COLLECTIONS", "N/A"),
                 new AuditEntry(LocalDateTime.now().minusMinutes(1), partner.getEmail(), Role.PARTNER,
                         "REGISTER_CASE [FAMILY | ACTIVE]", case1.getDocketNumber()),
                 new AuditEntry(LocalDateTime.now(), director.getEmail(), Role.DIRECTOR,
@@ -272,7 +287,7 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
     @Override
     public void saveUsers(List<User> users) throws PersistenceException {
         userRepository.saveAll(users);
-        syncLawyersFromUsers(users);
+        syncRoleSubCollectionsFromUsers(users);
     }
 
     @Override
@@ -315,6 +330,8 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
         Map<String, Long> counts = new LinkedHashMap<>();
         counts.put(COLLECTION_USERS, userRepository.countDocuments());
         counts.put(COLLECTION_LAWYERS, lawyerRepository.countDocuments());
+        counts.put(COLLECTION_LEGAL_ASSISTANTS, legalAssistantRepository.countDocuments());
+        counts.put(COLLECTION_SECRETARIES, secretaryRepository.countDocuments());
         counts.put(COLLECTION_CLIENTS, clientRepository.countDocuments());
         counts.put(COLLECTION_DEFENDANTS, defendantRepository.countDocuments());
         counts.put(COLLECTION_CASES, caseRepository.countDocuments());
@@ -340,6 +357,14 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
 
     public DataPersistence<Lawyer> getLawyerRepository() {
         return lawyerRepository;
+    }
+
+    public DataPersistence<LegalAssistant> getLegalAssistantRepository() {
+        return legalAssistantRepository;
+    }
+
+    public DataPersistence<Secretary> getSecretaryRepository() {
+        return secretaryRepository;
     }
 
     public DataPersistence<Client> getClientRepository() {
@@ -379,16 +404,24 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
         connectionManager.close();
     }
 
-    private void syncLawyersFromUsers(List<User> users) throws PersistenceException {
+    private void syncRoleSubCollectionsFromUsers(List<User> users) throws PersistenceException {
         List<Lawyer> lawyers = new ArrayList<>();
+        List<LegalAssistant> assistants = new ArrayList<>();
+        List<Secretary> secretaries = new ArrayList<>();
         if (users != null) {
             for (User user : users) {
                 if (user instanceof Lawyer lawyer) {
                     lawyers.add(lawyer);
+                } else if (user instanceof LegalAssistant assistant) {
+                    assistants.add(assistant);
+                } else if (user instanceof Secretary secretary) {
+                    secretaries.add(secretary);
                 }
             }
         }
         lawyerRepository.saveAll(lawyers);
+        legalAssistantRepository.saveAll(assistants);
+        secretaryRepository.saveAll(secretaries);
     }
 
     private void syncCaseDerivedCollections(List<CaseFile> cases) throws PersistenceException {
