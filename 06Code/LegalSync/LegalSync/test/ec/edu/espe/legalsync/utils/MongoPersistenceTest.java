@@ -261,7 +261,9 @@ public class MongoPersistenceTest {
         assertEquals(5.50, reloadedCase.calculateTotalDebt(), 0.001);
         assertEquals(1, reloadedCase.getDeadlines().size());
         assertEquals(1, reloadedCase.getDocuments().size());
+        assertEquals(101, reloadedCase.getDocuments().get(0).getCaseId());
         assertEquals(1, reloadedCase.getEvidences().size());
+        assertEquals(101, reloadedCase.getEvidences().get(0).getCaseId());
 
         AuditEntry audit = new AuditEntry(LocalDateTime.of(2026, 11, 21, 23, 30, 0),
                 "director@legalsync.ec", Role.DIRECTOR, "TEST_BSON", "17203-2026-00451");

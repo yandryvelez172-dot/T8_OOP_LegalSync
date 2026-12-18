@@ -37,8 +37,8 @@ The project lives in `06Code/LegalSync/LegalSync` under `ec.edu.espe.legalsync`:
 
 - **Use Case Diagram v2.0:** `04UMLDiagrams/01UseCases/LegalSync_UseCaseDiagram_v2.0.png`
 - **Class Diagram v2.0:** `04UMLDiagrams/02ClassDiagram/Class Diagram/LegalSync_ClassDiagram_v2.0.png`
-- **GUI Mockups (15 screens):** `03Documentation/LegalSync_GUI_Mockups_v2.0.pdf`
-- **Menu Design (23 items):** `03Documentation/LegalSync_Menu_Design_v2.0.pdf`
+- **GUI Mockups (15 screens):** `03Documentation/MockupLegalSync.pdf`
+- **Menu Design (23 items):** 6 top-level menus with keyboard shortcuts, separators, and cross-module navigation (`FrmLegalSync.java`, documented in `03Documentation/HW03_SRS_V3.0.pdf`)
 - **SRS v3.0 & Product Backlog v3.0:** `03Documentation/HW03_SRS_V3.0.pdf` and `02Requirements/HW05_Requirement_V3.0.pdf`
 - **Installers:** `07Installer/Windows/setup.exe` (Inno Setup 6) and `07Installer/MacOS/LegalSync-macOS/`
 

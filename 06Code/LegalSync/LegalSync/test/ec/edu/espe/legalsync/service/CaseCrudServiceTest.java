@@ -163,4 +163,44 @@ public class CaseCrudServiceTest {
     public void testDeleteNonExistentCaseThrowsEntityNotFoundException() throws LegalSyncException {
         appService.deleteCase(99999);
     }
+
+    @Test
+    public void testChildEntityIdsAreGloballyUniqueAcrossCasesAndCarryCaseId() throws LegalSyncException {
+        Defendant def1 = new Defendant(1, "1709988776", "Carlos Vera", "0980001111", "Quito");
+        Defendant def2 = new Defendant(2, "1708877665", "Ana Morales", "0980002222", "Quito");
+        appService.registerCaseFile(301, new CaseFileData(
+                "17203-2026-00910", "Caso Uno", "Sumario",
+                LegalCategory.CIVIL, Priority.MEDIUM, CaseStatus.ACTIVE,
+                "Unidad Civil", LocalDate.of(2026, 11, 1), client, List.of(lawyer), def1));
+        appService.registerCaseFile(302, new CaseFileData(
+                "17203-2026-00911", "Caso Dos", "Sumario",
+                LegalCategory.LABOR, Priority.HIGH, CaseStatus.ACTIVE,
+                "Unidad Laboral", LocalDate.of(2026, 11, 2), client, List.of(lawyer), def2));
+
+        Expense exp1 = appService.addExpenseToCase(301, "Gasto 1", 10.0, "2026-11-10", false);
+        Expense exp2 = appService.addExpenseToCase(302, "Gasto 2", 20.0, "2026-11-11", false);
+        assertNotEquals(exp1.getExpenseId(), exp2.getExpenseId());
+
+        Deadline dl1 = appService.addDeadlineToCase(301, "Audiencia 1", "Disp 1", "HEARING",
+                "2026-12-20", lawyer.getEmail());
+        Deadline dl2 = appService.addDeadlineToCase(302, "Audiencia 2", "Disp 2", "HEARING",
+                "2026-12-21", lawyer.getEmail());
+        assertNotEquals(dl1.getDeadlineId(), dl2.getDeadlineId());
+
+        Document doc1 = appService.attachDocumentToCase(301, "Doc1.pdf", "PDF",
+                "C:\\casos\\doc1.pdf", "2026-11-10");
+        Document doc2 = appService.attachDocumentToCase(302, "Doc2.pdf", "PDF",
+                "C:\\casos\\doc2.pdf", "2026-11-11");
+        assertNotEquals(doc1.getDocumentId(), doc2.getDocumentId());
+        assertEquals(301, doc1.getCaseId());
+        assertEquals(302, doc2.getCaseId());
+
+        Evidence ev1 = appService.attachEvidenceToCase(301, "Evidencia 1", "DOCUMENTAL",
+                "C:\\casos\\ev1.pdf", "2026-11-10");
+        Evidence ev2 = appService.attachEvidenceToCase(302, "Evidencia 2", "DOCUMENTAL",
+                "C:\\casos\\ev2.pdf", "2026-11-11");
+        assertNotEquals(ev1.getEvidenceId(), ev2.getEvidenceId());
+        assertEquals(301, ev1.getCaseId());
+        assertEquals(302, ev2.getCaseId());
+    }
 }

@@ -39,6 +39,8 @@ public class FrmClients extends javax.swing.JFrame {
     private Integer selectedDefendantCaseId = null;
     private boolean canWrite = false;
     private boolean showingSearchPlaceholder = false;
+    private boolean formDirty = false;
+    private boolean suppressDirtyTracking = false;
 
     public FrmClients() {
         this(null, new GuiStorageSession());
@@ -55,6 +57,9 @@ public class FrmClients extends javax.swing.JFrame {
     }
 
     private void configureForm() {
+        if (parentMenu != null) {
+            parentMenu.installSecondaryNavigationBar(this, this::confirmCanLeave);
+        }
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
 
@@ -150,6 +155,17 @@ public class FrmClients extends javax.swing.JFrame {
                 returnToMenu();
             }
         });
+
+        SwingTheme.attachDirtyListeners(() -> {
+            if (!suppressDirtyTracking) {
+                formDirty = true;
+            }
+        }, txtClientIdNumber, txtClientName, txtClientPhone, txtClientEmail,
+                txtClientAddress, txtDefName, txtDefContact, txtDefAddress);
+    }
+
+    private boolean confirmCanLeave() {
+        return !formDirty || SwingTheme.confirmDiscardUnsavedChanges(this);
     }
 
     private void syncClientActionButtons() {
@@ -194,12 +210,18 @@ public class FrmClients extends javax.swing.JFrame {
         selectedClientId = (Integer) tblClients.getModel().getValueAt(modelRow, 5);
         Client c = service.findClientById(selectedClientId);
         if (c != null) {
-            txtClientIdNumber.setText(c.getIdNumber());
-            txtClientIdNumber.setEditable(false);
-            txtClientName.setText(c.getName());
-            txtClientPhone.setText(c.getPhone());
-            txtClientEmail.setText(c.getEmail());
-            txtClientAddress.setText(c.getAddress());
+            suppressDirtyTracking = true;
+            try {
+                txtClientIdNumber.setText(c.getIdNumber());
+                txtClientIdNumber.setEditable(false);
+                txtClientName.setText(c.getName());
+                txtClientPhone.setText(c.getPhone());
+                txtClientEmail.setText(c.getEmail());
+                txtClientAddress.setText(c.getAddress());
+                formDirty = false;
+            } finally {
+                suppressDirtyTracking = false;
+            }
         }
     }
 
@@ -213,12 +235,18 @@ public class FrmClients extends javax.swing.JFrame {
         selectedDefendantCaseId = (Integer) tblDefendants.getModel().getValueAt(modelRow, 5);
         CaseFile cf = service.findCaseById(selectedDefendantCaseId);
         if (cf != null && cf.getDefendant() != null) {
-            Defendant def = cf.getDefendant();
-            txtDefCaseInfo.setText(cf.getDocketNumber() + " (" + cf.getTitle() + ")");
-            txtDefIdNumber.setText(def.getIdNumber());
-            txtDefName.setText(def.getName());
-            txtDefContact.setText(def.getContactInfo());
-            txtDefAddress.setText(def.getAddress());
+            suppressDirtyTracking = true;
+            try {
+                Defendant def = cf.getDefendant();
+                txtDefCaseInfo.setText(cf.getDocketNumber() + " (" + cf.getTitle() + ")");
+                txtDefIdNumber.setText(def.getIdNumber());
+                txtDefName.setText(def.getName());
+                txtDefContact.setText(def.getContactInfo());
+                txtDefAddress.setText(def.getAddress());
+                formDirty = false;
+            } finally {
+                suppressDirtyTracking = false;
+            }
         }
     }
 
@@ -264,18 +292,27 @@ public class FrmClients extends javax.swing.JFrame {
     }
 
     private void clearClientForm() {
-        selectedClientId = null;
-        txtClientIdNumber.setText("");
-        txtClientIdNumber.setEditable(true);
-        txtClientName.setText("");
-        txtClientPhone.setText("");
-        txtClientEmail.setText("");
-        txtClientAddress.setText("");
-        tblClients.clearSelection();
-        syncClientActionButtons();
+        suppressDirtyTracking = true;
+        try {
+            selectedClientId = null;
+            txtClientIdNumber.setText("");
+            txtClientIdNumber.setEditable(true);
+            txtClientName.setText("");
+            txtClientPhone.setText("");
+            txtClientEmail.setText("");
+            txtClientAddress.setText("");
+            tblClients.clearSelection();
+            syncClientActionButtons();
+            formDirty = false;
+        } finally {
+            suppressDirtyTracking = false;
+        }
     }
 
     private void returnToMenu() {
+        if (!confirmCanLeave()) {
+            return;
+        }
         if (parentMenu != null) {
             parentMenu.returnFromModule(this);
         } else {
@@ -798,6 +835,7 @@ public class FrmClients extends javax.swing.JFrame {
                     txtClientAddress.getText().trim()
             );
             refreshTables();
+            formDirty = false;
             SwingTheme.showInfo(this, "Cliente actualizado",
                     "Los datos de '" + updated.getName() + "' fueron actualizados correctamente.");
         } catch (LegalSyncException ex) {
@@ -887,6 +925,7 @@ public class FrmClients extends javax.swing.JFrame {
                     txtDefAddress.getText().trim()
             );
             refreshTables();
+            formDirty = false;
             SwingTheme.showInfo(this, "Demandado actualizado",
                     "Los datos del demandado fueron actualizados correctamente.");
         } catch (LegalSyncException ex) {

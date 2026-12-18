@@ -42,6 +42,8 @@ public class FrmUsers extends javax.swing.JFrame {
     private DefaultTableModel usersTableModel;
     private char defaultEchoChar;
     private boolean canManage = false;
+    private boolean formDirty = false;
+    private boolean suppressDirtyTracking = false;
 
     public FrmUsers() {
         this(null, new GuiStorageSession(), ViewMode.ALL_TABS, 0);
@@ -70,6 +72,9 @@ public class FrmUsers extends javax.swing.JFrame {
     }
 
     private void configureForm(int initialTab) {
+        if (parentMenu != null) {
+            parentMenu.installSecondaryNavigationBar(this, this::confirmCanLeave);
+        }
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
         defaultEchoChar = pwdCurrentPassword.getEchoChar();
@@ -135,6 +140,17 @@ public class FrmUsers extends javax.swing.JFrame {
                 returnToMenu();
             }
         });
+
+        SwingTheme.attachDirtyListeners(() -> {
+            if (!suppressDirtyTracking) {
+                formDirty = true;
+            }
+        }, txtEmail, txtName, pwdUserPassword, txtExtraDetail,
+                pwdCurrentPassword, pwdNewPassword, pwdConfirmPassword);
+    }
+
+    private boolean confirmCanLeave() {
+        return !formDirty || SwingTheme.confirmDiscardUnsavedChanges(this);
     }
 
     private void applyViewMode(int initialTab) {
@@ -195,14 +211,20 @@ public class FrmUsers extends javax.swing.JFrame {
         String email = String.valueOf(tblUsers.getModel().getValueAt(modelRow, 1));
         User selected = service.getAuthenticationService().findUserByEmail(email);
         if (selected != null) {
-            txtEmail.setText(selected.getEmail());
-            txtName.setText(selected.getName());
-            pwdUserPassword.setText("");
-            if (selected.getRole() != null) {
-                cmbRole.setSelectedIndex(selected.getRole().ordinal());
+            suppressDirtyTracking = true;
+            try {
+                txtEmail.setText(selected.getEmail());
+                txtName.setText(selected.getName());
+                pwdUserPassword.setText("");
+                if (selected.getRole() != null) {
+                    cmbRole.setSelectedIndex(selected.getRole().ordinal());
+                }
+                txtExtraDetail.setText(extractRawExtra(selected));
+                chkActive.setSelected(selected.isActive());
+                formDirty = false;
+            } finally {
+                suppressDirtyTracking = false;
             }
-            txtExtraDetail.setText(extractRawExtra(selected));
-            chkActive.setSelected(selected.isActive());
         }
     }
 
@@ -276,6 +298,9 @@ public class FrmUsers extends javax.swing.JFrame {
     }
 
     private void returnToMenu() {
+        if (!confirmCanLeave()) {
+            return;
+        }
         if (parentMenu != null) {
             parentMenu.returnFromModule(this);
         } else {
@@ -698,7 +723,13 @@ public class FrmUsers extends javax.swing.JFrame {
             User saved = service.getAuthenticationService()
                     .registerOrUpdateUser(name, email, pass, role, active, extra);
             refreshUsersData();
-            pwdUserPassword.setText("");
+            suppressDirtyTracking = true;
+            try {
+                pwdUserPassword.setText("");
+                formDirty = false;
+            } finally {
+                suppressDirtyTracking = false;
+            }
             SwingTheme.showInfo(this, "Usuario guardado",
                     "Usuario '" + saved.getName() + "' guardado con rol: " + saved.getRole().getDisplayName());
         } catch (LegalSyncException ex) {
@@ -758,13 +789,19 @@ public class FrmUsers extends javax.swing.JFrame {
     }//GEN-LAST:event_btnToggleActiveActionPerformed
 
     private void btnClearUserFormActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnClearUserFormActionPerformed
-        txtEmail.setText("");
-        txtName.setText("");
-        pwdUserPassword.setText("");
-        txtExtraDetail.setText("");
-        chkActive.setSelected(true);
-        tblUsers.clearSelection();
-        syncTableActionButtons();
+        suppressDirtyTracking = true;
+        try {
+            txtEmail.setText("");
+            txtName.setText("");
+            pwdUserPassword.setText("");
+            txtExtraDetail.setText("");
+            chkActive.setSelected(true);
+            tblUsers.clearSelection();
+            syncTableActionButtons();
+            formDirty = false;
+        } finally {
+            suppressDirtyTracking = false;
+        }
         txtEmail.requestFocusInWindow();
     }//GEN-LAST:event_btnClearUserFormActionPerformed
 
@@ -794,9 +831,15 @@ public class FrmUsers extends javax.swing.JFrame {
         }
         try {
             service.changeCurrentUserPassword(currentPass, newPass);
-            pwdCurrentPassword.setText("");
-            pwdNewPassword.setText("");
-            pwdConfirmPassword.setText("");
+            suppressDirtyTracking = true;
+            try {
+                pwdCurrentPassword.setText("");
+                pwdNewPassword.setText("");
+                pwdConfirmPassword.setText("");
+                formDirty = false;
+            } finally {
+                suppressDirtyTracking = false;
+            }
             SwingTheme.showInfo(this, "Contraseña actualizada",
                     "Su contraseña ha sido actualizada correctamente.");
         } catch (LegalSyncException ex) {

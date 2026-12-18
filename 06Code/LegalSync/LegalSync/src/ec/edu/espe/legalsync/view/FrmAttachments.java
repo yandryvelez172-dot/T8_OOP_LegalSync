@@ -43,6 +43,8 @@ public class FrmAttachments extends javax.swing.JFrame {
     private List<CaseFile> indexedCases = new ArrayList<>();
     private boolean updatingCombo = false;
     private JButton btnDeleteAttachment;
+    private boolean formDirty = false;
+    private boolean suppressDirtyTracking = false;
 
     public FrmAttachments() {
         this(null, new GuiStorageSession());
@@ -60,6 +62,9 @@ public class FrmAttachments extends javax.swing.JFrame {
 
     private void configureForm() {
         setupAttachmentDeleteAction();
+        if (parentMenu != null) {
+            parentMenu.installSecondaryNavigationBar(this, this::confirmCanLeave);
+        }
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
 
@@ -130,6 +135,16 @@ public class FrmAttachments extends javax.swing.JFrame {
                 returnToMenu();
             }
         });
+
+        SwingTheme.attachDirtyListeners(() -> {
+            if (!suppressDirtyTracking) {
+                formDirty = true;
+            }
+        }, txtFilePath, txtPrimaryText, txtDate);
+    }
+
+    private boolean confirmCanLeave() {
+        return !formDirty || SwingTheme.confirmDiscardUnsavedChanges(this);
     }
 
     private void setupAttachmentDeleteAction() {
@@ -314,11 +329,17 @@ public class FrmAttachments extends javax.swing.JFrame {
     }
 
     private void clearAttachmentInputs() {
-        txtFilePath.setText("");
-        txtPrimaryText.setText("");
-        txtDate.setText(LocalDate.now().toString());
-        if (cmbFormatType.getItemCount() > 0) {
-            cmbFormatType.setSelectedIndex(0);
+        suppressDirtyTracking = true;
+        try {
+            txtFilePath.setText("");
+            txtPrimaryText.setText("");
+            txtDate.setText(LocalDate.now().toString());
+            if (cmbFormatType.getItemCount() > 0) {
+                cmbFormatType.setSelectedIndex(0);
+            }
+            formDirty = false;
+        } finally {
+            suppressDirtyTracking = false;
         }
     }
 
@@ -449,6 +470,9 @@ public class FrmAttachments extends javax.swing.JFrame {
     }
 
     private void returnToMenu() {
+        if (!confirmCanLeave()) {
+            return;
+        }
         if (parentMenu != null) {
             parentMenu.returnFromModule(this);
         } else {

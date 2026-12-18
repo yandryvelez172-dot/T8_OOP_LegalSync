@@ -127,4 +127,29 @@ public class LoginSecurityTest {
             assertEquals("ERR-UNSAFE-INPUT", expected.getErrorCode());
         }
     }
+
+    @Test
+    public void testUnregisteredEmailReturnsSameGenericErrorAsWrongPassword() throws LegalSyncException {
+        AuthenticationException unknownEmailEx = null;
+        try {
+            appService.authenticate("noexiste@legalsync.ec", "cualquierClave");
+            fail("Unregistered email must fail authentication.");
+        } catch (AuthenticationException ex) {
+            unknownEmailEx = ex;
+        }
+
+        AuthenticationException wrongPasswordEx = null;
+        try {
+            appService.authenticate("director@legalsync.ec", "claveIncorrecta");
+            fail("Wrong password must fail authentication.");
+        } catch (AuthenticationException ex) {
+            wrongPasswordEx = ex;
+        }
+
+        assertNotNull(unknownEmailEx);
+        assertNotNull(wrongPasswordEx);
+        assertEquals("ERR-INVALID-CREDENTIALS", unknownEmailEx.getErrorCode());
+        assertEquals(wrongPasswordEx.getErrorCode(), unknownEmailEx.getErrorCode());
+        assertEquals(wrongPasswordEx.getMessage(), unknownEmailEx.getMessage());
+    }
 }

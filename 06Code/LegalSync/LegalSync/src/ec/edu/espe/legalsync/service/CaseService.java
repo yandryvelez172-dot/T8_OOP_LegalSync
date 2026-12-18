@@ -408,7 +408,7 @@ public class CaseService {
         InputValidator.validatePositiveAmount(amount, "Monto del gasto");
         CaseFile caseFile = requireCaseById(caseId);
 
-        int nextExpenseId = generateNextExpenseId(caseFile);
+        int nextExpenseId = generateNextExpenseId();
         Expense expense = new Expense(nextExpenseId, caseId, safeDesc, amount, expenseDate, paid);
         caseFile.addExpense(expense);
 
@@ -497,7 +497,7 @@ public class CaseService {
                 assignedUser, "Responsable asignado", InputValidator.MAX_EMAIL_LENGTH, true);
         CaseFile caseFile = requireCaseById(caseId);
 
-        int nextDeadlineId = generateNextDeadlineId(caseFile);
+        int nextDeadlineId = generateNextDeadlineId();
         Deadline deadline = new Deadline(nextDeadlineId, caseId, safeDescription, safeDisposition,
                 type, targetDate, safeAssigned, false);
         deadline.validate();
@@ -602,8 +602,8 @@ public class CaseService {
         String safePath = InputValidator.validateFilePath(filePath);
         CaseFile caseFile = requireCaseById(caseId);
 
-        int nextDocId = generateNextDocumentId(caseFile);
-        Document document = new Document(nextDocId, safeName, safeType, safePath, uploadDate);
+        int nextDocId = generateNextDocumentId();
+        Document document = new Document(nextDocId, caseId, safeName, safeType, safePath, uploadDate);
         document.validate();
         caseFile.addDocument(document);
 
@@ -623,8 +623,8 @@ public class CaseService {
         String safePath = InputValidator.validateFilePath(filePath);
         CaseFile caseFile = requireCaseById(caseId);
 
-        int nextEvidenceId = generateNextEvidenceId(caseFile);
-        Evidence evidence = new Evidence(nextEvidenceId, safeDescription, safeType, safePath, collectionDate);
+        int nextEvidenceId = generateNextEvidenceId();
+        Evidence evidence = new Evidence(nextEvidenceId, caseId, safeDescription, safeType, safePath, collectionDate);
         evidence.validate();
         caseFile.addEvidence(evidence);
 
@@ -710,41 +710,49 @@ public class CaseService {
         return maxId + 1;
     }
 
-    private static int generateNextExpenseId(CaseFile caseFile) {
+    private int generateNextExpenseId() {
         int maxId = 0;
-        for (Expense expense : caseFile.getExpenses()) {
-            if (expense.getExpenseId() > maxId) {
-                maxId = expense.getExpenseId();
+        for (CaseFile cf : caseFiles) {
+            for (Expense expense : cf.getExpenses()) {
+                if (expense.getExpenseId() > maxId) {
+                    maxId = expense.getExpenseId();
+                }
             }
         }
         return maxId + 1;
     }
 
-    private static int generateNextDeadlineId(CaseFile caseFile) {
+    private int generateNextDeadlineId() {
         int maxId = 0;
-        for (Deadline deadline : caseFile.getDeadlines()) {
-            if (deadline.getDeadlineId() > maxId) {
-                maxId = deadline.getDeadlineId();
+        for (CaseFile cf : caseFiles) {
+            for (Deadline deadline : cf.getDeadlines()) {
+                if (deadline.getDeadlineId() > maxId) {
+                    maxId = deadline.getDeadlineId();
+                }
             }
         }
         return maxId + 1;
     }
 
-    private static int generateNextDocumentId(CaseFile caseFile) {
+    private int generateNextDocumentId() {
         int maxId = 0;
-        for (Document doc : caseFile.getDocuments()) {
-            if (doc.getDocumentId() > maxId) {
-                maxId = doc.getDocumentId();
+        for (CaseFile cf : caseFiles) {
+            for (Document doc : cf.getDocuments()) {
+                if (doc.getDocumentId() > maxId) {
+                    maxId = doc.getDocumentId();
+                }
             }
         }
         return maxId + 1;
     }
 
-    private static int generateNextEvidenceId(CaseFile caseFile) {
+    private int generateNextEvidenceId() {
         int maxId = 0;
-        for (Evidence ev : caseFile.getEvidences()) {
-            if (ev.getEvidenceId() > maxId) {
-                maxId = ev.getEvidenceId();
+        for (CaseFile cf : caseFiles) {
+            for (Evidence ev : cf.getEvidences()) {
+                if (ev.getEvidenceId() > maxId) {
+                    maxId = ev.getEvidenceId();
+                }
             }
         }
         return maxId + 1;

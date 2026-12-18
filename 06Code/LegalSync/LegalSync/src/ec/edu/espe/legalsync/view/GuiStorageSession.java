@@ -117,7 +117,7 @@ public class GuiStorageSession implements AutoCloseable {
             LegalSyncService cloudService = new LegalSyncService(candidateMongo, csvExporter);
             String detail = "Conectado a MongoDB Atlas — Base de datos: "
                     + candidateMongo.getConnectionManager().getDatabaseName()
-                    + " (10 colecciones sincronizadas)";
+                    + " (12 colecciones sincronizadas)";
 
             GuiStorageSession cloudSession = new GuiStorageSession(
                     safeBase, cloudService, candidateMongo, true, detail);
@@ -167,7 +167,7 @@ public class GuiStorageSession implements AutoCloseable {
                 this.cloudConnected = true;
                 this.statusDetail = "Conectado a MongoDB Atlas — Base de datos: "
                         + candidateMongo.getConnectionManager().getDatabaseName()
-                        + " (10 colecciones sincronizadas)";
+                        + " (12 colecciones sincronizadas)";
                 return;
             } catch (PersistenceException ex) {
                 if (candidateMongo != null) {

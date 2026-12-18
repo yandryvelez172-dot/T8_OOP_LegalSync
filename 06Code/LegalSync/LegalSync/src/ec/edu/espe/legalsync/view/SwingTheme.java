@@ -72,6 +72,7 @@ import javax.swing.JPasswordField;
 import javax.swing.JPopupMenu;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
@@ -83,6 +84,8 @@ import javax.swing.UIManager;
 import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.TitledBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.plaf.ColorUIResource;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.basic.BasicButtonUI;
@@ -98,6 +101,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
+import javax.swing.text.JTextComponent;
 
 /**
  * Centralized Palette A visual theme, flat cross-platform dark LookAndFeel
@@ -507,6 +511,56 @@ public final class SwingTheme {
         if (current != null && current != next) {
             current.dispose();
         }
+    }
+
+    /**
+     * Registers a lightweight {@link DocumentListener} on each non-null text
+     * component to notify {@code markDirty} whenever the user edits form data.
+     *
+     * @param markDirty callback invoked on text insertion, removal, or attribute change
+     * @param fields text components to monitor
+     */
+    public static void attachDirtyListeners(Runnable markDirty, JTextComponent... fields) {
+        if (markDirty == null || fields == null) {
+            return;
+        }
+        DocumentListener listener = new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                markDirty.run();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                markDirty.run();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                markDirty.run();
+            }
+        };
+        for (JTextComponent field : fields) {
+            if (field != null) {
+                field.getDocument().addDocumentListener(listener);
+            }
+        }
+    }
+
+    /**
+     * Prompts the user to confirm discarding unsaved form input before leaving
+     * a module window, logging out, or exiting the application.
+     *
+     * @param parent parent Swing component for modal centering
+     * @return {@code true} if the user confirms discarding changes; {@code false} to stay
+     */
+    public static boolean confirmDiscardUnsavedChanges(Component parent) {
+        return confirm(
+                parent,
+                "Cambios sin guardar",
+                "Hay datos ingresados que aún no se han guardado.\n"
+                + "¿Desea salir y descartar los cambios?"
+        );
     }
 
     /**
@@ -1026,6 +1080,12 @@ public final class SwingTheme {
                 if (popup != null) {
                     popup.setBackground(BG_CARD);
                     popup.setBorder(BorderFactory.createLineBorder(BORDER_SUBTLE, 1));
+                    for (Component popupComp : popup.getComponents()) {
+                        if (popupComp instanceof JSeparator sep) {
+                            sep.setForeground(BORDER_SUBTLE);
+                            sep.setBackground(BG_CARD);
+                        }
+                    }
                 }
                 for (int j = 0; j < menu.getItemCount(); j++) {
                     JMenuItem item = menu.getItem(j);

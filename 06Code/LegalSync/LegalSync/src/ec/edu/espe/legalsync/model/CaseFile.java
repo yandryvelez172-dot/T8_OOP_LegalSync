@@ -166,6 +166,9 @@ public class CaseFile {
     public void addDocument(Document document) {
         if (document != null) {
             ensureListsInitialized();
+            if (this.caseId > 0 && document.getCaseId() <= 0) {
+                document.setCaseId(this.caseId);
+            }
             this.documents.add(document);
         }
     }
@@ -173,6 +176,9 @@ public class CaseFile {
     public void addEvidence(Evidence evidence) {
         if (evidence != null) {
             ensureListsInitialized();
+            if (this.caseId > 0 && evidence.getCaseId() <= 0) {
+                evidence.setCaseId(this.caseId);
+            }
             this.evidences.add(evidence);
         }
     }

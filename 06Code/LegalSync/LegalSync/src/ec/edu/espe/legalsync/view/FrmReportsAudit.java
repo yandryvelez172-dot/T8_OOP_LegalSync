@@ -76,6 +76,9 @@ public class FrmReportsAudit extends javax.swing.JFrame {
     }
 
     private void configureForm(int initialTab) {
+        if (parentMenu != null) {
+            parentMenu.installSecondaryNavigationBar(this, () -> true);
+        }
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
 

@@ -39,6 +39,8 @@ public class FrmSchedule extends javax.swing.JFrame {
     private Deadline selectedDeadline = null;
     private boolean canWrite = false;
     private JButton btnDeleteDeadline;
+    private boolean formDirty = false;
+    private boolean suppressDirtyTracking = false;
 
     public FrmSchedule() {
         this(null, new GuiStorageSession());
@@ -56,6 +58,9 @@ public class FrmSchedule extends javax.swing.JFrame {
 
     private void configureForm() {
         setupScheduleDeleteAction();
+        if (parentMenu != null) {
+            parentMenu.installSecondaryNavigationBar(this, this::confirmCanLeave);
+        }
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
 
@@ -134,6 +139,16 @@ public class FrmSchedule extends javax.swing.JFrame {
                 returnToMenu();
             }
         });
+
+        SwingTheme.attachDirtyListeners(() -> {
+            if (!suppressDirtyTracking) {
+                formDirty = true;
+            }
+        }, txtDescription, txtDisposition, txtTargetDate);
+    }
+
+    private boolean confirmCanLeave() {
+        return !formDirty || SwingTheme.confirmDiscardUnsavedChanges(this);
     }
 
     private void setupScheduleDeleteAction() {
@@ -196,24 +211,30 @@ public class FrmSchedule extends javax.swing.JFrame {
         CaseFile cf = service.findCaseById(caseId);
         selectedDeadline = null;
         if (cf != null) {
-            for (Deadline dl : cf.getDeadlines()) {
-                if (dl.getDeadlineId() == dlId) {
-                    selectedDeadline = dl;
-                    for (int i = 0; i < indexedCases.size(); i++) {
-                        if (indexedCases.get(i).getCaseId() == caseId) {
-                            cmbCase.setSelectedIndex(i);
-                            break;
+            suppressDirtyTracking = true;
+            try {
+                for (Deadline dl : cf.getDeadlines()) {
+                    if (dl.getDeadlineId() == dlId) {
+                        selectedDeadline = dl;
+                        for (int i = 0; i < indexedCases.size(); i++) {
+                            if (indexedCases.get(i).getCaseId() == caseId) {
+                                cmbCase.setSelectedIndex(i);
+                                break;
+                            }
                         }
+                        if (dl.getType() != null) {
+                            cmbDeadlineType.setSelectedIndex(dl.getType().ordinal());
+                        }
+                        txtDescription.setText(dl.getDescription());
+                        txtDisposition.setText(dl.getDisposition());
+                        txtTargetDate.setText(String.valueOf(dl.getTargetDate()));
+                        cmbAssignedUser.setSelectedItem(dl.getAssignedUser());
+                        break;
                     }
-                    if (dl.getType() != null) {
-                        cmbDeadlineType.setSelectedIndex(dl.getType().ordinal());
-                    }
-                    txtDescription.setText(dl.getDescription());
-                    txtDisposition.setText(dl.getDisposition());
-                    txtTargetDate.setText(String.valueOf(dl.getTargetDate()));
-                    cmbAssignedUser.setSelectedItem(dl.getAssignedUser());
-                    break;
                 }
+                formDirty = false;
+            } finally {
+                suppressDirtyTracking = false;
             }
         }
     }
@@ -294,17 +315,26 @@ public class FrmSchedule extends javax.swing.JFrame {
     }
 
     private void clearForm() {
-        selectedDeadline = null;
-        cmbCase.setEnabled(true);
-        cmbDeadlineType.setEnabled(true);
-        txtDescription.setText("");
-        txtDisposition.setText("");
-        txtTargetDate.setText(LocalDate.now().plusDays(7).toString());
-        tblSchedule.clearSelection();
-        syncSelectionButtons();
+        suppressDirtyTracking = true;
+        try {
+            selectedDeadline = null;
+            cmbCase.setEnabled(true);
+            cmbDeadlineType.setEnabled(true);
+            txtDescription.setText("");
+            txtDisposition.setText("");
+            txtTargetDate.setText(LocalDate.now().plusDays(7).toString());
+            tblSchedule.clearSelection();
+            syncSelectionButtons();
+            formDirty = false;
+        } finally {
+            suppressDirtyTracking = false;
+        }
     }
 
     private void returnToMenu() {
+        if (!confirmCanLeave()) {
+            return;
+        }
         if (parentMenu != null) {
             parentMenu.returnFromModule(this);
         } else {

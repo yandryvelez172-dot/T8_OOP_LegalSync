@@ -39,6 +39,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
@@ -71,6 +72,8 @@ public class FrmCases extends javax.swing.JFrame {
     private CaseFile currentDossierCase = null;
     private boolean canWrite = false;
     private boolean canExport = false;
+    private boolean formDirty = false;
+    private boolean suppressDirtyTracking = false;
 
     public FrmCases() {
         this(null, new GuiStorageSession(), 0);
@@ -89,6 +92,9 @@ public class FrmCases extends javax.swing.JFrame {
     private void configureForm(int initialTab) {
         setupMultiLawyerSelector();
         setupCaseDeleteAction();
+        if (parentMenu != null) {
+            parentMenu.installSecondaryNavigationBar(this, this::confirmCanLeave);
+        }
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
 
@@ -207,6 +213,17 @@ public class FrmCases extends javax.swing.JFrame {
                 returnToMenu();
             }
         });
+
+        SwingTheme.attachDirtyListeners(() -> {
+            if (!suppressDirtyTracking) {
+                formDirty = true;
+            }
+        }, txtDocketNumber, txtTitle, txtProcessClass, txtJudicialUnit, txtOpeningDate,
+                txtDefIdNumber, txtDefName, txtDefContact, txtDefAddress);
+    }
+
+    private boolean confirmCanLeave() {
+        return !formDirty || SwingTheme.confirmDiscardUnsavedChanges(this);
     }
 
     private void syncCaseSelectionActions() {
@@ -232,75 +249,87 @@ public class FrmCases extends javax.swing.JFrame {
         if (cf == null) {
             return;
         }
-        txtCaseId.setText(String.valueOf(cf.getCaseId()));
-        txtCaseId.setEditable(false);
-        txtDocketNumber.setText(cf.getDocketNumber() != null ? cf.getDocketNumber() : "");
-        txtTitle.setText(cf.getTitle() != null ? cf.getTitle() : "");
-        txtProcessClass.setText(cf.getProcessClass() != null ? cf.getProcessClass() : "");
-        if (cf.getCategory() != null) {
-            cmbCategory.setSelectedIndex(cf.getCategory().ordinal());
-        }
-        if (cf.getPriority() != null) {
-            cmbPriority.setSelectedIndex(cf.getPriority().ordinal());
-        }
-        if (cf.getStatus() != null) {
-            cmbStatus.setSelectedIndex(cf.getStatus().ordinal());
-        }
-        txtJudicialUnit.setText(cf.getJudicialUnit() != null ? cf.getJudicialUnit() : "");
-        txtOpeningDate.setText(cf.getOpeningDate() != null
-                ? cf.getOpeningDate().toString() : LocalDate.now().toString());
+        suppressDirtyTracking = true;
+        try {
+            txtCaseId.setText(String.valueOf(cf.getCaseId()));
+            txtCaseId.setEditable(false);
+            txtDocketNumber.setText(cf.getDocketNumber() != null ? cf.getDocketNumber() : "");
+            txtTitle.setText(cf.getTitle() != null ? cf.getTitle() : "");
+            txtProcessClass.setText(cf.getProcessClass() != null ? cf.getProcessClass() : "");
+            if (cf.getCategory() != null) {
+                cmbCategory.setSelectedIndex(cf.getCategory().ordinal());
+            }
+            if (cf.getPriority() != null) {
+                cmbPriority.setSelectedIndex(cf.getPriority().ordinal());
+            }
+            if (cf.getStatus() != null) {
+                cmbStatus.setSelectedIndex(cf.getStatus().ordinal());
+            }
+            txtJudicialUnit.setText(cf.getJudicialUnit() != null ? cf.getJudicialUnit() : "");
+            txtOpeningDate.setText(cf.getOpeningDate() != null
+                    ? cf.getOpeningDate().toString() : LocalDate.now().toString());
 
-        if (cf.getClient() != null) {
-            for (int i = 0; i < indexedClients.size(); i++) {
-                Client c = indexedClients.get(i);
-                if (c.getClientId() == cf.getClient().getClientId()
-                        || (c.getIdNumber() != null && c.getIdNumber().equalsIgnoreCase(cf.getClient().getIdNumber()))) {
-                    cmbClient.setSelectedIndex(i);
-                    break;
+            if (cf.getClient() != null) {
+                for (int i = 0; i < indexedClients.size(); i++) {
+                    Client c = indexedClients.get(i);
+                    if (c.getClientId() == cf.getClient().getClientId()
+                            || (c.getIdNumber() != null && c.getIdNumber().equalsIgnoreCase(cf.getClient().getIdNumber()))) {
+                        cmbClient.setSelectedIndex(i);
+                        break;
+                    }
                 }
             }
-        }
-        List<Lawyer> resolvedLawyers = new ArrayList<>();
-        for (Lawyer assigned : cf.getAssignedLawyers()) {
-            Lawyer matched = findIndexedLawyer(assigned);
-            resolvedLawyers.add(matched != null ? matched : assigned);
-        }
-        selectedLawyers = resolvedLawyers;
-        updateSelectedLawyersField();
+            List<Lawyer> resolvedLawyers = new ArrayList<>();
+            for (Lawyer assigned : cf.getAssignedLawyers()) {
+                Lawyer matched = findIndexedLawyer(assigned);
+                resolvedLawyers.add(matched != null ? matched : assigned);
+            }
+            selectedLawyers = resolvedLawyers;
+            updateSelectedLawyersField();
 
-        Defendant def = cf.getDefendant();
-        if (def != null) {
-            txtDefIdNumber.setText(def.getIdNumber() != null ? def.getIdNumber() : "");
-            txtDefName.setText(def.getName() != null ? def.getName() : "");
-            txtDefContact.setText(def.getContactInfo() != null ? def.getContactInfo() : "");
-            txtDefAddress.setText(def.getAddress() != null ? def.getAddress() : "");
-        } else {
-            txtDefIdNumber.setText("");
-            txtDefName.setText("");
-            txtDefContact.setText("");
-            txtDefAddress.setText("");
+            Defendant def = cf.getDefendant();
+            if (def != null) {
+                txtDefIdNumber.setText(def.getIdNumber() != null ? def.getIdNumber() : "");
+                txtDefName.setText(def.getName() != null ? def.getName() : "");
+                txtDefContact.setText(def.getContactInfo() != null ? def.getContactInfo() : "");
+                txtDefAddress.setText(def.getAddress() != null ? def.getAddress() : "");
+            } else {
+                txtDefIdNumber.setText("");
+                txtDefName.setText("");
+                txtDefContact.setText("");
+                txtDefAddress.setText("");
+            }
+            formDirty = false;
+        } finally {
+            suppressDirtyTracking = false;
         }
     }
 
     private void resetRegistrationDefaults() {
-        txtCaseId.setText(String.valueOf(service.getCaseService().generateNextCaseId()));
-        txtCaseId.setEditable(canWrite);
-        txtDocketNumber.setText("");
-        txtTitle.setText("");
-        txtProcessClass.setText("Procedimiento Sumario");
-        txtJudicialUnit.setText("");
-        txtOpeningDate.setText(LocalDate.now().toString());
-        txtDefIdNumber.setText("");
-        txtDefName.setText("");
-        txtDefContact.setText("");
-        txtDefAddress.setText("");
-        selectedLawyers = new ArrayList<>();
-        if (!indexedLawyers.isEmpty()) {
-            selectedLawyers.add(indexedLawyers.get(0));
+        suppressDirtyTracking = true;
+        try {
+            txtCaseId.setText(String.valueOf(service.getCaseService().generateNextCaseId()));
+            txtCaseId.setEditable(canWrite);
+            txtDocketNumber.setText("");
+            txtTitle.setText("");
+            txtProcessClass.setText("Procedimiento Sumario");
+            txtJudicialUnit.setText("");
+            txtOpeningDate.setText(LocalDate.now().toString());
+            txtDefIdNumber.setText("");
+            txtDefName.setText("");
+            txtDefContact.setText("");
+            txtDefAddress.setText("");
+            selectedLawyers = new ArrayList<>();
+            if (!indexedLawyers.isEmpty()) {
+                selectedLawyers.add(indexedLawyers.get(0));
+            }
+            updateSelectedLawyersField();
+            tblAllCases.clearSelection();
+            syncCaseSelectionActions();
+            formDirty = false;
+        } finally {
+            suppressDirtyTracking = false;
         }
-        updateSelectedLawyersField();
-        tblAllCases.clearSelection();
-        syncCaseSelectionActions();
     }
 
     private void refreshAllData() {
@@ -751,6 +780,9 @@ public class FrmCases extends javax.swing.JFrame {
     }
 
     private void returnToMenu() {
+        if (!confirmCanLeave()) {
+            return;
+        }
         if (parentMenu != null) {
             parentMenu.returnFromModule(this);
         } else {
@@ -791,45 +823,95 @@ public class FrmCases extends javax.swing.JFrame {
     }
 
     /**
-     * Switches to the Search & Consultation tab and opens the complete case
-     * dossier inspector for the first available case file.
+     * Switches to the Search &amp; Consultation tab and prompts the user to select
+     * which case dossier to inspect when multiple cases exist.
      */
     public void openForDossierInspection() {
         if (tbdCases.getTabCount() > 1) {
             tbdCases.setSelectedIndex(1);
         }
         applyMultiCriteriaSearch();
-        if (tblSearchResults.getRowCount() > 0) {
-            tblSearchResults.setRowSelectionInterval(0, 0);
-            int modelRow = tblSearchResults.convertRowIndexToModel(0);
-            int caseId = (Integer) tblSearchResults.getModel().getValueAt(modelRow, 8);
-            showCaseDossier(service.findCaseById(caseId));
-        }
-        SwingUtilities.invokeLater(() -> tblSearchResults.requestFocusInWindow());
+        SwingUtilities.invokeLater(() -> {
+            if (!isShowing()) {
+                return;
+            }
+            Integer chosenRow = promptSelectCaseIndex(
+                    "Consultar Dossier del Expediente",
+                    "Seleccione el expediente cuya ficha integral desea consultar:");
+            if (chosenRow != null && chosenRow >= 0 && chosenRow < tblSearchResults.getRowCount()) {
+                tblSearchResults.setRowSelectionInterval(chosenRow, chosenRow);
+                int modelRow = tblSearchResults.convertRowIndexToModel(chosenRow);
+                int caseId = (Integer) tblSearchResults.getModel().getValueAt(modelRow, 8);
+                showCaseDossier(service.findCaseById(caseId));
+            }
+            tblSearchResults.requestFocusInWindow();
+        });
     }
 
     /**
-     * Switches to the Case Management tab, pre-selects the first existing case
-     * file if present so its assigned lawyers can be updated immediately, and
-     * opens the multi-lawyer selection dialog when permitted by RBAC.
+     * Switches to the Case Management tab, prompts the user to choose the
+     * target case when multiple cases exist, loads it into the form, and opens
+     * the multi-lawyer selection dialog when permitted by RBAC.
      */
     public void openForLawyerAssignment() {
         if (tbdCases.getTabCount() > 0) {
             tbdCases.setSelectedIndex(0);
         }
-        if (tblAllCases.getRowCount() > 0) {
-            tblAllCases.setRowSelectionInterval(0, 0);
-            loadSelectedCaseIntoForm();
-            syncCaseSelectionActions();
-        }
         SwingUtilities.invokeLater(() -> {
-            if (btnSelectLawyers != null) {
-                btnSelectLawyers.requestFocusInWindow();
+            if (!isShowing()) {
+                return;
             }
-            if (canWrite && !indexedLawyers.isEmpty() && isShowing()) {
-                openLawyerSelectionDialog();
+            Integer chosenRow = promptSelectCaseIndex(
+                    "Asignar Abogados a Expediente",
+                    "Seleccione el expediente al que desea asignar abogados:");
+            if (chosenRow != null && chosenRow >= 0 && chosenRow < tblAllCases.getRowCount()) {
+                tblAllCases.setRowSelectionInterval(chosenRow, chosenRow);
+                loadSelectedCaseIntoForm();
+                syncCaseSelectionActions();
+                if (btnSelectLawyers != null) {
+                    btnSelectLawyers.requestFocusInWindow();
+                }
+                if (canWrite && !indexedLawyers.isEmpty()) {
+                    openLawyerSelectionDialog();
+                }
             }
         });
+    }
+
+    private Integer promptSelectCaseIndex(String title, String message) {
+        List<CaseFile> cases = service.getCaseFiles();
+        if (cases.isEmpty()) {
+            SwingTheme.showInfo(this, title, "No hay expedientes registrados actualmente.");
+            return null;
+        }
+        if (cases.size() == 1) {
+            return 0;
+        }
+        String[] choices = new String[cases.size()];
+        for (int i = 0; i < cases.size(); i++) {
+            CaseFile cf = cases.get(i);
+            String docket = cf.getDocketNumber() != null ? cf.getDocketNumber() : ("#" + cf.getCaseId());
+            String caseTitle = cf.getTitle() != null ? cf.getTitle() : "";
+            choices[i] = docket + " — " + caseTitle;
+        }
+        Object selected = JOptionPane.showInputDialog(
+                this,
+                message,
+                title,
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                choices,
+                choices[0]
+        );
+        if (selected == null) {
+            return null;
+        }
+        for (int i = 0; i < choices.length; i++) {
+            if (choices[i].equals(selected)) {
+                return i;
+            }
+        }
+        return null;
     }
 
     /**

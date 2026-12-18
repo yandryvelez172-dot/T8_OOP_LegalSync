@@ -44,6 +44,8 @@ public class FrmExpenses extends javax.swing.JFrame {
     private JButton btnDeleteExpense;
     private int selectedCaseId = -1;
     private int selectedExpenseId = -1;
+    private boolean formDirty = false;
+    private boolean suppressDirtyTracking = false;
 
     public FrmExpenses() {
         this(null, new GuiStorageSession());
@@ -61,6 +63,9 @@ public class FrmExpenses extends javax.swing.JFrame {
 
     private void configureForm() {
         setupExpenseCrudButtons();
+        if (parentMenu != null) {
+            parentMenu.installSecondaryNavigationBar(this, this::confirmCanLeave);
+        }
         SwingTheme.applyExecutiveDarkTheme(this);
         SwingTheme.applyWindowIcon(this);
 
@@ -136,6 +141,30 @@ public class FrmExpenses extends javax.swing.JFrame {
                 returnToMenu();
             }
         });
+
+        SwingTheme.attachDirtyListeners(() -> {
+            if (!suppressDirtyTracking) {
+                formDirty = true;
+            }
+        }, txtDescription, txtAmount, txtExpenseDate);
+    }
+
+    private boolean confirmCanLeave() {
+        return !formDirty || SwingTheme.confirmDiscardUnsavedChanges(this);
+    }
+
+    private void clearExpenseInputs() {
+        suppressDirtyTracking = true;
+        try {
+            txtDescription.setText("");
+            txtAmount.setText("");
+            chkPaid.setSelected(false);
+            selectedCaseId = -1;
+            selectedExpenseId = -1;
+            formDirty = false;
+        } finally {
+            suppressDirtyTracking = false;
+        }
     }
 
     private void setupExpenseCrudButtons() {
@@ -174,15 +203,21 @@ public class FrmExpenses extends javax.swing.JFrame {
         selectedExpenseId = (Integer) tblCaseExpenses.getModel().getValueAt(modelRow, 5);
         CaseFile cf = service.findCaseById(selectedCaseId);
         if (cf != null) {
-            for (Expense ex : cf.getExpenses()) {
-                if (ex.getExpenseId() == selectedExpenseId) {
-                    txtExpenseDate.setText(ex.getExpenseDate() != null
-                            ? ex.getExpenseDate().toString() : LocalDate.now().toString());
-                    txtDescription.setText(ex.getDescription() != null ? ex.getDescription() : "");
-                    txtAmount.setText(String.valueOf(ex.getAmount()));
-                    chkPaid.setSelected(ex.isPaid());
-                    break;
+            suppressDirtyTracking = true;
+            try {
+                for (Expense ex : cf.getExpenses()) {
+                    if (ex.getExpenseId() == selectedExpenseId) {
+                        txtExpenseDate.setText(ex.getExpenseDate() != null
+                                ? ex.getExpenseDate().toString() : LocalDate.now().toString());
+                        txtDescription.setText(ex.getDescription() != null ? ex.getDescription() : "");
+                        txtAmount.setText(String.valueOf(ex.getAmount()));
+                        chkPaid.setSelected(ex.isPaid());
+                        break;
+                    }
                 }
+                formDirty = false;
+            } finally {
+                suppressDirtyTracking = false;
             }
         }
     }
@@ -207,11 +242,7 @@ public class FrmExpenses extends javax.swing.JFrame {
             Expense updated = service.updateExpense(
                     selectedCaseId, selectedExpenseId,
                     txtDescription.getText().trim(), amount, date, chkPaid.isSelected());
-            txtDescription.setText("");
-            txtAmount.setText("");
-            chkPaid.setSelected(false);
-            selectedCaseId = -1;
-            selectedExpenseId = -1;
+            clearExpenseInputs();
             refreshAllData();
             SwingTheme.showInfo(this, "Gasto actualizado",
                     "Gasto #" + updated.getExpenseId() + " actualizado por "
@@ -233,11 +264,7 @@ public class FrmExpenses extends javax.swing.JFrame {
         try {
             int deletedId = selectedExpenseId;
             service.deleteExpense(selectedCaseId, selectedExpenseId);
-            txtDescription.setText("");
-            txtAmount.setText("");
-            chkPaid.setSelected(false);
-            selectedCaseId = -1;
-            selectedExpenseId = -1;
+            clearExpenseInputs();
             refreshAllData();
             SwingTheme.showInfo(this, "Gasto eliminado",
                     "El gasto #" + deletedId + " fue eliminado y el saldo fue recalculado.");
@@ -406,6 +433,9 @@ public class FrmExpenses extends javax.swing.JFrame {
     }
 
     private void returnToMenu() {
+        if (!confirmCanLeave()) {
+            return;
+        }
         if (parentMenu != null) {
             parentMenu.returnFromModule(this);
         } else {
@@ -831,9 +861,7 @@ public class FrmExpenses extends javax.swing.JFrame {
                     date,
                     chkPaid.isSelected()
             );
-            txtDescription.setText("");
-            txtAmount.setText("");
-            chkPaid.setSelected(false);
+            clearExpenseInputs();
             refreshAllData();
             SwingTheme.showInfo(this, "Gasto registrado",
                     "Gasto #" + created.getExpenseId() + " registrado por "

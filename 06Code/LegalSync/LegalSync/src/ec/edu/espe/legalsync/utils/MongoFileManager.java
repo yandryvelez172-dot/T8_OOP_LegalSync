@@ -134,6 +134,13 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
         evidenceRepository.initializeStorage();
         auditRepository.initializeStorage();
 
+        userRepository.ensureUniqueIndex("email");
+        userRepository.ensureUniqueIndex("userId");
+        clientRepository.ensureUniqueIndex("clientId");
+        clientRepository.ensureUniqueIndex("idNumber");
+        caseRepository.ensureUniqueIndex("caseId");
+        caseRepository.ensureUniqueIndex("docketNumber");
+
         seedInitialCloudDataIfEmpty();
     }
 
@@ -224,7 +231,7 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
             case1.addExpense(new Expense(1, 101, "Copias certificadas en notaría", 5.00, LocalDate.of(2026, 10, 12), false));
             case1.addExpense(new Expense(2, 101, "Tasa de citación judicial y movilización", 15.00, LocalDate.of(2026, 10, 15), false));
             case1.addExpense(new Expense(3, 101, "Honorario inicial por patrocinio legal", 120.00, LocalDate.of(2026, 10, 10), true));
-            case2.addExpense(new Expense(1, 102, "Liquidación y cálculo actuarial", 45.00, LocalDate.of(2026, 9, 8), true));
+            case2.addExpense(new Expense(4, 102, "Liquidación y cálculo actuarial", 45.00, LocalDate.of(2026, 9, 8), true));
         } catch (ValidationException e) {
             throw new PersistenceException("ERR-MONGO-SEED", "Error al generar gastos iniciales de demostración.", e);
         }
@@ -235,18 +242,18 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
         case1.addDeadline(new Deadline(2, 101, "Presentar escrito de anuncio probatorio",
                 "Adjuntar certificados de nacimiento",
                 DeadlineType.FILING, LocalDate.now().plusDays(5), "junior@legalsync.ec", false));
-        case2.addDeadline(new Deadline(1, 102, "Revisión de archivo pasivo",
+        case2.addDeadline(new Deadline(3, 102, "Revisión de archivo pasivo",
                 "Verificar cumplimiento de acta de finiquito",
                 DeadlineType.TASK, LocalDate.now().plusDays(30), "asistente@legalsync.ec", true));
 
-        case1.addDocument(new ec.edu.espe.legalsync.model.Document(1, "Demanda_Alimentos_Peña.pdf", "PDF",
+        case1.addDocument(new ec.edu.espe.legalsync.model.Document(1, 101, "Demanda_Alimentos_Peña.pdf", "PDF",
                 "C:\\expedientes\\101\\Demanda_Alimentos_Peña.pdf", LocalDate.of(2026, 10, 10)));
-        case2.addDocument(new ec.edu.espe.legalsync.model.Document(1, "Acta_Finiquito_Laboral.pdf", "PDF",
+        case2.addDocument(new ec.edu.espe.legalsync.model.Document(2, 102, "Acta_Finiquito_Laboral.pdf", "PDF",
                 "C:\\expedientes\\102\\Acta_Finiquito_Laboral.pdf", LocalDate.of(2026, 9, 6)));
 
-        case1.addEvidence(new Evidence(1, "Certificado de nacimiento y comprobante de ingresos",
+        case1.addEvidence(new Evidence(1, 101, "Certificado de nacimiento y comprobante de ingresos",
                 "DOCUMENTAL", "C:\\expedientes\\101\\evidencia_ingresos.pdf", LocalDate.of(2026, 10, 11)));
-        case2.addEvidence(new Evidence(1, "Historial de aportaciones IESS",
+        case2.addEvidence(new Evidence(2, 102, "Historial de aportaciones IESS",
                 "DOCUMENTAL", "C:\\expedientes\\102\\historial_iess.pdf", LocalDate.of(2026, 9, 7)));
 
         saveCases(List.of(case1, case2));
@@ -419,9 +426,9 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
                 }
             }
         }
-        lawyerRepository.saveAll(lawyers);
-        legalAssistantRepository.saveAll(assistants);
-        secretaryRepository.saveAll(secretaries);
+        lawyerRepository.saveAllSanitized(lawyers, "password");
+        legalAssistantRepository.saveAllSanitized(assistants, "password");
+        secretaryRepository.saveAllSanitized(secretaries, "password");
     }
 
     private void syncCaseDerivedCollections(List<CaseFile> cases) throws PersistenceException {
@@ -443,8 +450,22 @@ public class MongoFileManager implements LegalSyncStorage, AutoCloseable {
                 }
                 allExpenses.addAll(caseFile.getExpenses());
                 allDeadlines.addAll(caseFile.getDeadlines());
-                allDocuments.addAll(caseFile.getDocuments());
-                allEvidences.addAll(caseFile.getEvidences());
+                for (ec.edu.espe.legalsync.model.Document doc : caseFile.getDocuments()) {
+                    if (doc != null) {
+                        if (caseFile.getCaseId() > 0 && doc.getCaseId() <= 0) {
+                            doc.setCaseId(caseFile.getCaseId());
+                        }
+                        allDocuments.add(doc);
+                    }
+                }
+                for (Evidence ev : caseFile.getEvidences()) {
+                    if (ev != null) {
+                        if (caseFile.getCaseId() > 0 && ev.getCaseId() <= 0) {
+                            ev.setCaseId(caseFile.getCaseId());
+                        }
+                        allEvidences.add(ev);
+                    }
+                }
             }
         }
 

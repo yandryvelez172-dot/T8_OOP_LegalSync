@@ -14,10 +14,13 @@ import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Toolkit;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -25,6 +28,7 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
+import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -152,7 +156,8 @@ public class FrmLegalSync extends javax.swing.JFrame {
                 "Disponible únicamente para el Director Principal.");
         applyMenuItemRbac(itmChangePassword, user != null,
                 "Inicie sesión con una cuenta activa para cambiar su contraseña.");
-        applyMenuItemRbac(itmMongoConfig, true, null);
+        applyMenuItemRbac(itmMongoConfig, canManageUsers,
+                "Disponible únicamente para el Director Principal.");
         applyMenuItemRbac(itmLogout, true, null);
         applyMenuItemRbac(itmExit, true, null);
 
@@ -200,51 +205,74 @@ public class FrmLegalSync extends javax.swing.JFrame {
      * altering any Matisse {@code .form} file.
      */
     private void buildExtendedMenuBar() {
+        int shortcutMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+
         // 1. Sistema (6 options)
-        itmRefreshDashboard = new JMenuItem("Actualizar Panel Principal");
+        itmRefreshDashboard = new JMenuItem("Actualizar Panel");
+        itmRefreshDashboard.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0));
         itmRefreshDashboard.addActionListener(evt -> refreshDashboard());
 
-        itmUsers.setText("Gestión de Usuarios y Roles");
-        itmChangePassword.setText("Cambiar Mi Contraseña");
+        itmUsers.setText("Usuarios y Roles");
+        itmUsers.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_U, shortcutMask));
+        itmChangePassword.setText("Cambiar Contraseña");
+        itmChangePassword.setAccelerator(KeyStroke.getKeyStroke(
+                KeyEvent.VK_P, shortcutMask | InputEvent.SHIFT_DOWN_MASK));
 
-        itmMongoConfig = new JMenuItem("Configurar Conexión MongoDB");
+        itmMongoConfig = new JMenuItem("Conexión MongoDB");
+        itmMongoConfig.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_M, shortcutMask));
         itmMongoConfig.addActionListener(evt -> openMongoConfigurationDialog());
 
         itmLogout.setText("Cerrar Sesión");
+        itmLogout.setAccelerator(KeyStroke.getKeyStroke(
+                KeyEvent.VK_L, shortcutMask | InputEvent.SHIFT_DOWN_MASK));
         itmExit.setText("Salir del Sistema");
+        itmExit.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_Q, shortcutMask));
 
         mnuSystem.setText("Sistema");
         mnuSystem.removeAll();
         mnuSystem.add(itmRefreshDashboard);
+        mnuSystem.addSeparator();
         mnuSystem.add(itmUsers);
         mnuSystem.add(itmChangePassword);
         mnuSystem.add(itmMongoConfig);
+        mnuSystem.addSeparator();
         mnuSystem.add(itmLogout);
         mnuSystem.add(itmExit);
 
         // 2. Clientes (3 options)
-        itmRegisterClient = new JMenuItem("Registrar Nuevo Cliente");
+        itmRegisterClient = new JMenuItem("Nuevo Cliente");
+        itmRegisterClient.setAccelerator(KeyStroke.getKeyStroke(
+                KeyEvent.VK_C, shortcutMask | InputEvent.SHIFT_DOWN_MASK));
         itmRegisterClient.addActionListener(evt -> openRegisterNewClient());
 
-        itmClients.setText("Buscar y Gestionar Clientes");
+        itmClients.setText("Gestionar Clientes");
+        itmClients.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_K, shortcutMask));
 
         itmUpdateDefendants = new JMenuItem("Actualizar Demandados");
+        itmUpdateDefendants.setAccelerator(KeyStroke.getKeyStroke(
+                KeyEvent.VK_D, shortcutMask | InputEvent.SHIFT_DOWN_MASK));
         itmUpdateDefendants.addActionListener(evt -> openUpdateDefendants());
 
         mnuParties.setText("Clientes");
         mnuParties.removeAll();
         mnuParties.add(itmRegisterClient);
         mnuParties.add(itmClients);
+        mnuParties.addSeparator();
         mnuParties.add(itmUpdateDefendants);
 
         // 3. Expedientes (4 options)
-        itmCases.setText("Registrar Nuevo Expediente");
-        itmSearchCases.setText("Buscador Multicriterio de Expedientes");
+        itmCases.setText("Nuevo Expediente");
+        itmCases.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_N, shortcutMask));
+        itmSearchCases.setText("Buscar Expedientes");
+        itmSearchCases.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F, shortcutMask));
 
-        itmConsultDossier = new JMenuItem("Consultar Ficha Integral / Dossier");
+        itmConsultDossier = new JMenuItem("Consultar Dossier");
+        itmConsultDossier.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_D, shortcutMask));
         itmConsultDossier.addActionListener(evt -> openConsultDossier());
 
-        itmAssignLawyers = new JMenuItem("Asignar Abogados a Expediente");
+        itmAssignLawyers = new JMenuItem("Asignar Abogados");
+        itmAssignLawyers.setAccelerator(KeyStroke.getKeyStroke(
+                KeyEvent.VK_A, shortcutMask | InputEvent.SHIFT_DOWN_MASK));
         itmAssignLawyers.addActionListener(evt -> openAssignLawyers());
 
         mnuCases.setText("Expedientes");
@@ -252,51 +280,65 @@ public class FrmLegalSync extends javax.swing.JFrame {
         mnuCases.add(itmCases);
         mnuCases.add(itmSearchCases);
         mnuCases.add(itmConsultDossier);
+        mnuCases.addSeparator();
         mnuCases.add(itmAssignLawyers);
 
         // 4. Operaciones (4 options)
-        itmExpenses.setText("Gastos y Control de Deudas");
+        itmExpenses.setText("Gastos y Deudas");
+        itmExpenses.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_G, shortcutMask));
 
-        itmAccountStatement = new JMenuItem("Estado de Cuenta por Expediente");
+        itmAccountStatement = new JMenuItem("Estado de Cuenta");
+        itmAccountStatement.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_E, shortcutMask));
         itmAccountStatement.addActionListener(evt -> openAccountStatement());
 
-        itmSchedule.setText("Agenda de Audiencias y Plazos");
+        itmSchedule.setText("Agenda y Plazos");
+        itmSchedule.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_T, shortcutMask));
         itmAttachments.setText("Documentos y Evidencias");
+        itmAttachments.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_J, shortcutMask));
 
         mnuOperations.setText("Operaciones");
         mnuOperations.removeAll();
         mnuOperations.add(itmExpenses);
         mnuOperations.add(itmAccountStatement);
+        mnuOperations.addSeparator();
         mnuOperations.add(itmSchedule);
         mnuOperations.add(itmAttachments);
 
         // 5. Reportes (4 options)
-        itmReports.setText("Reporte de Expedientes (CSV / Vista Previa)");
+        itmReports.setText("Reporte de Expedientes");
+        itmReports.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_R, shortcutMask));
 
-        itmBillingReport = new JMenuItem("Reporte de Facturación Global");
+        itmBillingReport = new JMenuItem("Reporte de Facturación");
+        itmBillingReport.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_B, shortcutMask));
         itmBillingReport.addActionListener(evt -> openGlobalBillingReport());
 
-        itmExportPdfReports = new JMenuItem("Exportar Reportes Oficiales en PDF");
+        itmExportPdfReports = new JMenuItem("Exportar PDF Oficial");
+        itmExportPdfReports.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_P, shortcutMask));
         itmExportPdfReports.addActionListener(evt -> openExportPdfReports());
 
         itmAuditLog.setText("Bitácora de Auditoría");
+        itmAuditLog.setAccelerator(KeyStroke.getKeyStroke(
+                KeyEvent.VK_B, shortcutMask | InputEvent.SHIFT_DOWN_MASK));
 
         mnuReports.setText("Reportes");
         mnuReports.removeAll();
         mnuReports.add(itmReports);
         mnuReports.add(itmBillingReport);
         mnuReports.add(itmExportPdfReports);
+        mnuReports.addSeparator();
         mnuReports.add(itmAuditLog);
 
         // 6. Ayuda (2 options)
         mnuHelp = new JMenu("Ayuda");
-        itmQuickGuide = new JMenuItem("Guía Rápida de Uso");
+        itmQuickGuide = new JMenuItem("Guía Rápida");
+        itmQuickGuide.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0));
         itmQuickGuide.addActionListener(evt -> showQuickGuideDialog());
 
         itmAbout = new JMenuItem("Acerca de LegalSync");
         itmAbout.addActionListener(evt -> showAboutDialog());
 
         mnuHelp.add(itmQuickGuide);
+        mnuHelp.addSeparator();
         mnuHelp.add(itmAbout);
         mnbMain.add(mnuHelp);
     }
@@ -374,6 +416,237 @@ public class FrmLegalSync extends javax.swing.JFrame {
 
     public GuiStorageSession getStorageSession() {
         return storageSession;
+    }
+
+    /**
+     * Installs a role-aware top {@link JMenuBar} on a secondary module window
+     * so users can switch modules, open configuration/help, log out, or exit
+     * directly without returning to the main menu first.
+     *
+     * @param moduleFrame secondary module frame
+     * @param canLeaveCheck optional guard confirming unsaved-change discard before leaving
+     */
+    public void installSecondaryNavigationBar(javax.swing.JFrame moduleFrame, BooleanSupplier canLeaveCheck) {
+        if (moduleFrame == null) {
+            return;
+        }
+        moduleFrame.setJMenuBar(createSecondaryModuleMenuBar(moduleFrame, canLeaveCheck));
+    }
+
+    /**
+     * Builds an RBAC-enforced {@link JMenuBar} bound to {@code currentModule},
+     * checking {@code canLeaveCheck} before navigating, logging out, or exiting.
+     *
+     * @param currentModule active secondary module window
+     * @param canLeaveCheck optional unsaved-changes guard
+     * @return configured {@link JMenuBar}
+     */
+    public JMenuBar createSecondaryModuleMenuBar(javax.swing.JFrame currentModule, BooleanSupplier canLeaveCheck) {
+        int shortcutMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        User user = service.getCurrentUser();
+        boolean canWrite = user != null && user.hasPermission(Permissible.PERMISSION_WRITE);
+        boolean canManageUsers = user != null && user.hasPermission(Permissible.PERMISSION_MANAGE_USERS);
+        boolean canViewAudit = user != null && user.hasPermission(Permissible.PERMISSION_VIEW_AUDIT);
+        boolean canExport = user != null && user.hasPermission(Permissible.PERMISSION_EXPORT_REPORTS);
+        boolean canRead = user == null || user.hasPermission(Permissible.PERMISSION_READ);
+
+        String readOnlyTooltip = "Modo solo lectura: su rol no permite registrar ni modificar datos.";
+        String directorTooltip = "Disponible únicamente para el Director Principal.";
+        String exportTooltip = "Su rol no dispone de permisos para generar o exportar reportes.";
+
+        JMenuBar bar = new JMenuBar();
+
+        // 1. Sistema
+        JMenu sysMenu = new JMenu("Sistema");
+        addSecondaryMenuItem(sysMenu, "Panel Principal",
+                KeyStroke.getKeyStroke(KeyEvent.VK_HOME, shortcutMask), canRead, null,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> returnFromModule(currentModule)));
+        sysMenu.addSeparator();
+        addSecondaryMenuItem(sysMenu, "Usuarios y Roles",
+                KeyStroke.getKeyStroke(KeyEvent.VK_U, shortcutMask), canManageUsers, directorTooltip,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmUsers usersFrame = new FrmUsers(this, storageSession, 0);
+                    SwingTheme.navigateTo(currentModule, usersFrame);
+                    usersFrame.selectUsersManagementTab();
+                }));
+        addSecondaryMenuItem(sysMenu, "Cambiar Contraseña",
+                KeyStroke.getKeyStroke(KeyEvent.VK_P, shortcutMask | InputEvent.SHIFT_DOWN_MASK), user != null,
+                "Inicie sesión con una cuenta activa para cambiar su contraseña.",
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmUsers usersFrame = new FrmUsers(this, storageSession, 1);
+                    SwingTheme.navigateTo(currentModule, usersFrame);
+                    usersFrame.selectPasswordChangeTab();
+                }));
+        addSecondaryMenuItem(sysMenu, "Conexión MongoDB",
+                KeyStroke.getKeyStroke(KeyEvent.VK_M, shortcutMask), canManageUsers, directorTooltip,
+                () -> openMongoConfigurationDialog(currentModule));
+        sysMenu.addSeparator();
+        addSecondaryMenuItem(sysMenu, "Cerrar Sesión",
+                KeyStroke.getKeyStroke(KeyEvent.VK_L, shortcutMask | InputEvent.SHIFT_DOWN_MASK), true, null,
+                () -> {
+                    if (canLeaveCheck == null || canLeaveCheck.getAsBoolean()) {
+                        performLogout(currentModule);
+                    }
+                });
+        addSecondaryMenuItem(sysMenu, "Salir del Sistema",
+                KeyStroke.getKeyStroke(KeyEvent.VK_Q, shortcutMask), true, null,
+                () -> {
+                    if (canLeaveCheck == null || canLeaveCheck.getAsBoolean()) {
+                        confirmExitApplication(currentModule);
+                    }
+                });
+        bar.add(sysMenu);
+
+        // 2. Clientes
+        JMenu clientsMenu = new JMenu("Clientes");
+        addSecondaryMenuItem(clientsMenu, "Nuevo Cliente",
+                KeyStroke.getKeyStroke(KeyEvent.VK_C, shortcutMask | InputEvent.SHIFT_DOWN_MASK),
+                canWrite, readOnlyTooltip,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmClients clientsFrame = new FrmClients(this, storageSession);
+                    SwingTheme.navigateTo(currentModule, clientsFrame);
+                    clientsFrame.openForNewClient();
+                }));
+        addSecondaryMenuItem(clientsMenu, "Gestionar Clientes",
+                KeyStroke.getKeyStroke(KeyEvent.VK_K, shortcutMask), canRead, null,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmClients clientsFrame = new FrmClients(this, storageSession);
+                    SwingTheme.navigateTo(currentModule, clientsFrame);
+                    clientsFrame.openForClientSearch();
+                }));
+        clientsMenu.addSeparator();
+        addSecondaryMenuItem(clientsMenu, "Actualizar Demandados",
+                KeyStroke.getKeyStroke(KeyEvent.VK_D, shortcutMask | InputEvent.SHIFT_DOWN_MASK),
+                canWrite, readOnlyTooltip,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmClients clientsFrame = new FrmClients(this, storageSession);
+                    SwingTheme.navigateTo(currentModule, clientsFrame);
+                    clientsFrame.openForDefendantManagement();
+                }));
+        bar.add(clientsMenu);
+
+        // 3. Expedientes
+        JMenu casesMenu = new JMenu("Expedientes");
+        addSecondaryMenuItem(casesMenu, "Nuevo Expediente",
+                KeyStroke.getKeyStroke(KeyEvent.VK_N, shortcutMask), canWrite, readOnlyTooltip,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmCases casesFrame = new FrmCases(this, storageSession, 0);
+                    SwingTheme.navigateTo(currentModule, casesFrame);
+                    casesFrame.openForCaseCreation();
+                }));
+        addSecondaryMenuItem(casesMenu, "Buscar Expedientes",
+                KeyStroke.getKeyStroke(KeyEvent.VK_F, shortcutMask), canRead, null,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmCases casesFrame = new FrmCases(this, storageSession, 1);
+                    SwingTheme.navigateTo(currentModule, casesFrame);
+                    casesFrame.openForMultiCriteriaSearch();
+                }));
+        addSecondaryMenuItem(casesMenu, "Consultar Dossier",
+                KeyStroke.getKeyStroke(KeyEvent.VK_D, shortcutMask), canRead, null,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmCases casesFrame = new FrmCases(this, storageSession, 1);
+                    SwingTheme.navigateTo(currentModule, casesFrame);
+                    casesFrame.openForDossierInspection();
+                }));
+        casesMenu.addSeparator();
+        addSecondaryMenuItem(casesMenu, "Asignar Abogados",
+                KeyStroke.getKeyStroke(KeyEvent.VK_A, shortcutMask | InputEvent.SHIFT_DOWN_MASK),
+                canWrite, readOnlyTooltip,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmCases casesFrame = new FrmCases(this, storageSession, 0);
+                    SwingTheme.navigateTo(currentModule, casesFrame);
+                    casesFrame.openForLawyerAssignment();
+                }));
+        bar.add(casesMenu);
+
+        // 4. Operaciones
+        JMenu opsMenu = new JMenu("Operaciones");
+        addSecondaryMenuItem(opsMenu, "Gastos y Deudas",
+                KeyStroke.getKeyStroke(KeyEvent.VK_G, shortcutMask), canRead, null,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmExpenses expensesFrame = new FrmExpenses(this, storageSession);
+                    SwingTheme.navigateTo(currentModule, expensesFrame);
+                    expensesFrame.openForExpenseControl();
+                }));
+        addSecondaryMenuItem(opsMenu, "Estado de Cuenta",
+                KeyStroke.getKeyStroke(KeyEvent.VK_E, shortcutMask), canRead, null,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmExpenses expensesFrame = new FrmExpenses(this, storageSession);
+                    SwingTheme.navigateTo(currentModule, expensesFrame);
+                    expensesFrame.openForAccountStatement();
+                }));
+        opsMenu.addSeparator();
+        addSecondaryMenuItem(opsMenu, "Agenda y Plazos",
+                KeyStroke.getKeyStroke(KeyEvent.VK_T, shortcutMask), canRead, null,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck,
+                        () -> SwingTheme.navigateTo(currentModule, new FrmSchedule(this, storageSession))));
+        addSecondaryMenuItem(opsMenu, "Documentos y Evidencias",
+                KeyStroke.getKeyStroke(KeyEvent.VK_J, shortcutMask), canRead, null,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck,
+                        () -> SwingTheme.navigateTo(currentModule, new FrmAttachments(this, storageSession))));
+        bar.add(opsMenu);
+
+        // 5. Reportes
+        JMenu repMenu = new JMenu("Reportes");
+        addSecondaryMenuItem(repMenu, "Reporte de Expedientes",
+                KeyStroke.getKeyStroke(KeyEvent.VK_R, shortcutMask), canExport, exportTooltip,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmReportsAudit reportsFrame = new FrmReportsAudit(this, storageSession, 0);
+                    SwingTheme.navigateTo(currentModule, reportsFrame);
+                    reportsFrame.openCasesReportPreview();
+                }));
+        addSecondaryMenuItem(repMenu, "Reporte de Facturación",
+                KeyStroke.getKeyStroke(KeyEvent.VK_B, shortcutMask), canExport, exportTooltip,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmReportsAudit reportsFrame = new FrmReportsAudit(this, storageSession, 0);
+                    SwingTheme.navigateTo(currentModule, reportsFrame);
+                    reportsFrame.openGlobalBillingReportPreview();
+                }));
+        addSecondaryMenuItem(repMenu, "Exportar PDF Oficial",
+                KeyStroke.getKeyStroke(KeyEvent.VK_P, shortcutMask), canExport, exportTooltip,
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmReportsAudit reportsFrame = new FrmReportsAudit(this, storageSession, 0);
+                    SwingTheme.navigateTo(currentModule, reportsFrame);
+                    reportsFrame.openOfficialPdfExportTab();
+                }));
+        repMenu.addSeparator();
+        addSecondaryMenuItem(repMenu, "Bitácora de Auditoría",
+                KeyStroke.getKeyStroke(KeyEvent.VK_B, shortcutMask | InputEvent.SHIFT_DOWN_MASK),
+                canViewAudit, "Disponible únicamente para Director Principal y Socios.",
+                () -> navigateFromSecondary(currentModule, canLeaveCheck, () -> {
+                    FrmReportsAudit reportsFrame = new FrmReportsAudit(this, storageSession, 1);
+                    SwingTheme.navigateTo(currentModule, reportsFrame);
+                    reportsFrame.openAuditLogTab();
+                }));
+        bar.add(repMenu);
+
+        // 6. Ayuda
+        JMenu helpMenu = new JMenu("Ayuda");
+        addSecondaryMenuItem(helpMenu, "Guía Rápida",
+                KeyStroke.getKeyStroke(KeyEvent.VK_F1, 0), true, null, this::showQuickGuideDialog);
+        helpMenu.addSeparator();
+        addSecondaryMenuItem(helpMenu, "Acerca de LegalSync", null, true, null, this::showAboutDialog);
+        bar.add(helpMenu);
+
+        return bar;
+    }
+
+    private static void addSecondaryMenuItem(JMenu menu, String text, KeyStroke accelerator,
+            boolean allowed, String deniedTooltip, Runnable action) {
+        JMenuItem item = new JMenuItem(text);
+        if (accelerator != null) {
+            item.setAccelerator(accelerator);
+        }
+        applyMenuItemRbac(item, allowed, deniedTooltip);
+        item.addActionListener(e -> action.run());
+        menu.add(item);
+    }
+
+    private static void navigateFromSecondary(javax.swing.JFrame currentModule,
+            BooleanSupplier canLeaveCheck, Runnable navigationAction) {
+        if (canLeaveCheck == null || canLeaveCheck.getAsBoolean()) {
+            navigationAction.run();
+        }
     }
 
     private void openModuleFrame(javax.swing.JFrame childFrame) {
@@ -869,9 +1142,14 @@ public class FrmLegalSync extends javax.swing.JFrame {
     }//GEN-LAST:event_btnLogoutActionPerformed
 
     private void performLogout() {
+        performLogout(this);
+    }
+
+    private void performLogout(javax.swing.JFrame sourceFrame) {
+        javax.swing.JFrame anchor = (sourceFrame != null) ? sourceFrame : this;
         Object[] options = {"Cerrar sesión", "Cancelar"};
         int choice = JOptionPane.showOptionDialog(
-                this,
+                anchor,
                 "¿Desea cerrar la sesión actual y regresar a la pantalla de inicio de sesión?",
                 "Cerrar sesión",
                 JOptionPane.DEFAULT_OPTION,
@@ -886,15 +1164,23 @@ public class FrmLegalSync extends javax.swing.JFrame {
         try {
             service.logout();
         } catch (PersistenceException ex) {
-            SwingTheme.showError(this, ex);
+            SwingTheme.showError(anchor, ex);
         }
         FrmLogin loginFrame = new FrmLogin(storageSession);
         loginFrame.setVisible(true);
+        if (sourceFrame != null && sourceFrame != this) {
+            sourceFrame.dispose();
+        }
         dispose();
     }
 
     private void openMongoConfigurationDialog() {
-        if (DlgMongoConfig.showDialog(this)) {
+        openMongoConfigurationDialog(this);
+    }
+
+    private void openMongoConfigurationDialog(javax.swing.JFrame anchorFrame) {
+        javax.swing.JFrame anchor = (anchorFrame != null) ? anchorFrame : this;
+        if (DlgMongoConfig.showDialog(anchor)) {
             User activeUser = service.getCurrentUser();
             storageSession.initializeStorageBackend();
             this.service = storageSession.getService();
@@ -907,7 +1193,7 @@ public class FrmLegalSync extends javax.swing.JFrame {
             }
             refreshDashboard();
             SwingTheme.showInfo(
-                    this,
+                    anchor,
                     "Conexión MongoDB actualizada",
                     "La configuración de MongoDB Atlas fue guardada y sincronizada con la sesión actual."
             );
@@ -1180,7 +1466,12 @@ public class FrmLegalSync extends javax.swing.JFrame {
     }
 
     private void confirmExitApplication() {
-        if (SwingTheme.confirm(this, "Salir del Sistema",
+        confirmExitApplication(this);
+    }
+
+    private void confirmExitApplication(javax.swing.JFrame sourceFrame) {
+        javax.swing.JFrame anchor = (sourceFrame != null) ? sourceFrame : this;
+        if (SwingTheme.confirm(anchor, "Salir del Sistema",
                 "¿Desea cerrar la aplicación LegalSync?")) {
             try {
                 service.logout();
@@ -1188,6 +1479,9 @@ public class FrmLegalSync extends javax.swing.JFrame {
                 // Best-effort logout audit before shutdown
             }
             storageSession.close();
+            if (sourceFrame != null && sourceFrame != this) {
+                sourceFrame.dispose();
+            }
             dispose();
             System.exit(0);
         }

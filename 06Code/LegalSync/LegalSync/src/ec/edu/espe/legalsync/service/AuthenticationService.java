@@ -91,8 +91,8 @@ public class AuthenticationService {
         User found = findUserByEmail(cleanEmail);
         if (found == null) {
             registerFailedAttempt(cleanEmail, null);
-            throw new AuthenticationException("ERR-USER-NOT-FOUND",
-                    "No existe una cuenta registrada con el correo: " + cleanEmail);
+            throw new AuthenticationException("ERR-INVALID-CREDENTIALS",
+                    "Credenciales incorrectas. Verifique su correo y contraseña.");
         }
         if (!found.isActive()) {
             registerFailedAttempt(cleanEmail, found.getRole());

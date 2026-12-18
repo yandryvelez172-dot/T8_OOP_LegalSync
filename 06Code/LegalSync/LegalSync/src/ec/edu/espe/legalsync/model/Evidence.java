@@ -12,6 +12,7 @@ import java.time.LocalDate;
 public class Evidence {
 
     private int evidenceId;
+    private int caseId;
     private String description;
     private String type;
     private String filePath;
@@ -26,6 +27,11 @@ public class Evidence {
         this.type = (type != null) ? type.trim().toUpperCase() : "";
         this.filePath = (filePath != null) ? filePath.trim() : "";
         this.collectionDate = collectionDate;
+    }
+
+    public Evidence(int evidenceId, int caseId, String description, String type, String filePath, LocalDate collectionDate) {
+        this(evidenceId, description, type, filePath, collectionDate);
+        this.caseId = caseId;
     }
 
     public void validate() throws ValidationException {
@@ -65,6 +71,14 @@ public class Evidence {
 
     public void setEvidenceId(int evidenceId) {
         this.evidenceId = evidenceId;
+    }
+
+    public int getCaseId() {
+        return caseId;
+    }
+
+    public void setCaseId(int caseId) {
+        this.caseId = caseId;
     }
 
     public String getDescription() {
